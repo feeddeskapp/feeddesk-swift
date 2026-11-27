@@ -1,0 +1,320 @@
+#if canImport(UIKit)
+import FeedDeskCore
+import SwiftUI
+
+struct ChatThreadView: View {
+    @StateObject private var model: ChatThreadModel
+    @ObservedObject var hub: ChatHub
+
+    @State private var pinnedFirstId: String?
+    @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
+
+    private static let bottomId = "feeddesk.chat.bottom"
+
+    init(model: ChatThreadModel, hub: ChatHub) {
+        _model = StateObject(wrappedValue: model)
+        self.hub = hub
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ChatStatusLine(status: hub.status)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground))
+            Divider()
+            messages
+            if model.isClosed {
+                Text(t("chat.closed"))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+                    .background(Color(.tertiarySystemFill))
+            }
+            ChatComposerView(model: model)
+        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle(t("chat.title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear(perform: model.appear)
+        .onDisappear(perform: model.disappear)
+    }
+
+    private var messages: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    if model.timeline.hasMoreBefore {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .onAppear {
+                                pinnedFirstId = model.timeline.messages.first?.id
+                                model.loadOlder()
+                            }
+                    }
+                    if model.isLoadingInitial {
+                        LoadingStateView()
+                    } else if model.loadFailed {
+                        ErrorStateView(error: nil) { Task { await model.loadInitial() } }
+                    } else if model.timeline.isEmpty {
+                        MessageStateView(symbol: "bubble.left.and.bubble.right", title: t("chat.empty.title"), message: t("chat.empty.message"))
+                    }
+                    ForEach(model.timeline.messages) { message in
+                        ChatMessageRow(
+                            message: message,
+                            showsRead: message.id == model.timeline.lastReadOwnMessageId
+                        )
+                        .id(message.id)
+                    }
+                    ForEach(model.timeline.pending) { pending in
+                        PendingMessageRow(
+                            pending: pending,
+                            retry: { model.retry(pending) },
+                            discard: { model.discard(pending) }
+                        )
+                        .id(pending.id)
+                    }
+                    if let name = model.typingName {
+                        TypingIndicatorRow(name: name)
+                    }
+                    Color.clear
+                        .frame(height: 1)
+                        .id(Self.bottomId)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
+            }
+            .onChange(of: model.timeline.lastMessageId) { _ in scrollToBottom(proxy) }
+            .onChange(of: model.timeline.pending.count) { _ in scrollToBottom(proxy) }
+            .onChange(of: model.typingName) { _ in scrollToBottom(proxy) }
+            .onChange(of: model.isLoadingInitial) { loading in
+                if !loading { scrollToBottom(proxy, animated: false) }
+            }
+            .onChange(of: model.timeline.messages.first?.id) { _ in
+                guard let pinnedFirstId else { return }
+                self.pinnedFirstId = nil
+                proxy.scrollTo(pinnedFirstId, anchor: .top)
+            }
+        }
+    }
+
+    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool = true) {
+        guard pinnedFirstId == nil else { return }
+        if animated {
+            withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.bottomId, anchor: .bottom) }
+        } else {
+            proxy.scrollTo(Self.bottomId, anchor: .bottom)
+        }
+    }
+}
+
+struct ChatMessageRow: View {
+    let message: ChatMessage
+    let showsRead: Bool
+
+    @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
+    @Environment(\.locale) private var locale
+
+    @EnvironmentObject private var offers: OfferCoordinator
+
+    var body: some View {
+        if message.kind == "offer", let offer = FeedDeskOffer(payload: message.payload) {
+            if offers.isVisible(offer) {
+                OfferCardView(offer: offer, coordinator: offers)
+            }
+        } else if message.isSystem {
+            Text(systemText)
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color(.tertiarySystemFill)))
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(systemText)
+        } else {
+            bubbleRow
+        }
+    }
+
+    private var isMine: Bool { message.sender == .endUser }
+
+    private var systemText: String {
+        switch message.systemEvent?.event {
+        case "converted":
+            return t(message.systemEvent?.type == "feature" ? "chat.converted.feature" : "chat.converted.bug")
+        case "closed":
+            return t("chat.closed")
+        case "reopened":
+            return t("chat.reopened")
+        default:
+            break
+        }
+        return message.body ?? ""
+    }
+
+    private var senderLabel: String {
+        isMine ? t("chat.you") : (message.senderName ?? t("chat.team"))
+    }
+
+    private var bubbleRow: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            if isMine { Spacer(minLength: 48) }
+            VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
+                if !isMine {
+                    Text(senderLabel)
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(message.attachments) { attachment in
+                        AttachmentThumbnail(attachment: attachment)
+                    }
+                    if let body = message.body, !body.isEmpty {
+                        Text(MarkdownText.attributed(body))
+                            .font(.body)
+                            .foregroundColor(isMine ? .white : .primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(isMine ? appearance.primary : Color(.secondarySystemGroupedBackground))
+                )
+                HStack(spacing: 4) {
+                    if let time = FeedDeskFormatting.time(message.createdAt, locale: locale) {
+                        Text(time)
+                    }
+                    if showsRead {
+                        Text("·")
+                        Text(t("chat.read"))
+                    }
+                }
+                .font(.caption2)
+                .foregroundColor(.secondary)
+            }
+            if !isMine { Spacer(minLength: 48) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        var parts = [senderLabel]
+        if let body = message.body, !body.isEmpty { parts.append(body) }
+        if !message.attachments.isEmpty { parts.append(t("chat.attach")) }
+        if showsRead { parts.append(t("chat.read")) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+private struct AttachmentThumbnail: View {
+    let attachment: ChatAttachment
+
+    var body: some View {
+        if attachment.isImage, let url = attachment.url.flatMap(URL.init(string:)) {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFill()
+                case .failure:
+                    Image(systemName: "photo").foregroundColor(.secondary)
+                default:
+                    ProgressView()
+                }
+            }
+            .frame(width: 200, height: thumbnailHeight)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .accessibilityHidden(true)
+        } else if let url = attachment.url.flatMap(URL.init(string:)) {
+            Link(destination: url) {
+                Label(attachment.fileName ?? "PDF", systemImage: "doc.richtext")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+            }
+        } else {
+            Label(attachment.fileName ?? "PDF", systemImage: "doc.richtext")
+                .font(.subheadline)
+        }
+    }
+
+    private var thumbnailHeight: CGFloat {
+        guard let width = attachment.width, let height = attachment.height, width > 0 else { return 160 }
+        return min(280, max(90, 200 * CGFloat(height) / CGFloat(width)))
+    }
+}
+
+private struct PendingMessageRow: View {
+    let pending: PendingChatMessage
+    let retry: () -> Void
+    let discard: () -> Void
+
+    @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 48)
+            VStack(alignment: .trailing, spacing: 4) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if pending.imageCount > 0 {
+                        Label("\(pending.imageCount)", systemImage: "photo")
+                            .font(.caption)
+                            .foregroundColor(.white.opacity(0.9))
+                    }
+                    if !pending.body.isEmpty {
+                        Text(pending.body)
+                            .font(.body)
+                            .foregroundColor(.white)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(appearance.primary.opacity(0.6)))
+                if pending.failed {
+                    HStack(spacing: 12) {
+                        Button(t("action.retry"), action: retry)
+                        Button(t("action.cancel"), role: .destructive, action: discard)
+                    }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.borderless)
+                } else {
+                    Text(t("action.sending"))
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+private struct TypingIndicatorRow: View {
+    let name: String
+
+    @Environment(\.feedDeskLocalizer) private var t
+
+    var body: some View {
+        HStack {
+            Text(name.isEmpty ? t("chat.typingTeam") : t("chat.typing", ["name": name]))
+                .font(.footnote.italic())
+                .foregroundColor(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color(.secondarySystemGroupedBackground)))
+            Spacer()
+        }
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+#endif

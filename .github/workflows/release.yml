@@ -1,0 +1,21 @@
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag matches sdkVersion
+        run: grep -q "sdkVersion = \"$GITHUB_REF_NAME\"" Sources/FeedDesk/Public/FeedDesk.swift
+      - run: swift test
+      - name: GitHub release
+        run: gh release create "$GITHUB_REF_NAME" --title "FeedDesk $GITHUB_REF_NAME" --notes "$(awk '/^## /{if(f)exit; f=1; next} f' CHANGELOG.md)"
+        env:
+          GH_TOKEN: ${{ github.token }}

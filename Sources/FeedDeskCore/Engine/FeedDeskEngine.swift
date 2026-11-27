@@ -1,0 +1,168 @@
+import Foundation
+
+package final class FeedDeskEngine: Sendable {
+    package let recorder: ContextRecorder
+    package let sessions: SessionManager
+    private let api: APIClient
+    private let identity: IdentityStore
+    private let configStore: ConfigStore
+    private let environment: @Sendable () -> ClientEnvironment
+    private let builder = FeedbackPayloadBuilder()
+    private let realtimeTransport: WebSocketTransport
+    private let realtimeStorage = Locked<ChatRealtimeService?>(nil)
+
+    package let board: BoardServicing
+    package let chat: ChatServicing
+    package let inbox: InboxServicing
+    package let devices: DeviceServicing
+    package let push: PushRegistrar
+    package let retention: RetentionServicing
+    package let offers: OfferTracker
+    package let myFeedback: MyFeedbackServicing
+
+    package init(
+        key: String,
+        apiURL: URL,
+        recorder: ContextRecorder,
+        profile: @escaping @Sendable () -> UserProfile,
+        environment: @escaping @Sendable () -> ClientEnvironment,
+        session: URLSession,
+        secureStorage: SecureStorage,
+        cacheStorage: SecureStorage,
+        realtimeTransport: WebSocketTransport = URLSessionWebSocketTransport()
+    ) {
+        let identity = IdentityStore(secure: secureStorage, cache: cacheStorage)
+        let configStore = ConfigStore(identity: identity)
+        let api = APIClient(baseURL: apiURL, key: key, session: session) { environment().language }
+        self.recorder = recorder
+        self.identity = identity
+        self.configStore = configStore
+        self.environment = environment
+        self.api = api
+        let sessions = SessionManager(
+            api: api,
+            identity: identity,
+            profile: profile,
+            environment: environment,
+            onConfig: { configStore.update($0) }
+        )
+        self.sessions = sessions
+        self.realtimeTransport = realtimeTransport
+        let client = AuthorizedClient(api: api, sessions: sessions)
+        self.board = BoardService(client: client)
+        self.chat = ChatService(client: client)
+        self.inbox = InboxService(client: client)
+        let devices = DeviceService(client: client)
+        self.devices = devices
+        self.push = PushRegistrar(devices: devices, store: identity, environment: environment)
+        let retention = RetentionService(client: client)
+        self.retention = retention
+        self.offers = OfferTracker(service: retention, store: identity)
+        self.myFeedback = MyFeedbackService(client: client)
+    }
+
+    package var realtime: ChatRealtimeService {
+        realtimeStorage.withLock { stored in
+            if let stored { return stored }
+            let created = ChatRealtimeService(
+                origin: api.origin,
+                key: api.publishableKey,
+                sessions: sessions,
+                transport: realtimeTransport
+            )
+            stored = created
+            return created
+        }
+    }
+
+    package var currentEnvironment: ClientEnvironment {
+        environment()
+    }
+
+    package var store: IdentityStore {
+        identity
+    }
+
+    package func conversationContext(device: DeviceSnapshot, screen: String?) -> FeedbackContext {
+        builder.buildContext(
+            device: device,
+            screen: screen,
+            environment: environment(),
+            maskingEnabled: configStore.current?.piiMaskingEnabled ?? true
+        )
+    }
+
+    package static func defaultSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 120
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }
+
+    package var remoteConfig: RemoteConfig? {
+        configStore.current
+    }
+
+    package func observeConfig(_ observer: @escaping @Sendable (RemoteConfig) -> Void) {
+        configStore.observe(observer)
+    }
+
+    package func warmUp() async {
+        do {
+            let token = try await sessions.token()
+            guard await !sessions.hasIdentifiedInProcess else { return }
+            let config = try await api.fetchConfig(token: token)
+            configStore.update(config)
+        } catch {
+            return
+        }
+    }
+
+    package func refreshIdentity() {
+        let sessions = self.sessions
+        Task.detached(priority: .utility) {
+            _ = try? await sessions.token()
+        }
+    }
+
+    package func reset() {
+        let previousSession = identity.loadSession()?.token
+        let pushToken = push.storedToken
+        identity.rotateAnonymousId()
+        let sessions = self.sessions
+        let api = self.api
+        let push = self.push
+        Task.detached(priority: .utility) {
+            if let previousSession, let pushToken {
+                let _: EmptyBody? = try? await api.send(.delete, "push-token", body: PushTokenRemoval(token: pushToken.token), token: previousSession)
+            }
+            await sessions.reset()
+            if pushToken != nil {
+                try? await push.registerStoredToken()
+            }
+        }
+    }
+
+    @discardableResult
+    package func submit(_ draft: FeedbackDraft) async throws -> FeedbackResponse {
+        let api = self.api
+        var attachmentIds: [String] = []
+        if let screenshot = draft.screenshot {
+            let attachment = try await sessions.authorized { token in
+                try await api.uploadAttachment(screenshot, token: token)
+            }
+            attachmentIds.append(attachment.id)
+        }
+        let request = builder.build(
+            draft: draft,
+            attachmentIds: attachmentIds,
+            environment: environment(),
+            logs: recorder.snapshot(),
+            maskingEnabled: configStore.current?.piiMaskingEnabled ?? true
+        )
+        return try await sessions.authorized { token in
+            try await api.submitFeedback(request, token: token)
+        }
+    }
+}

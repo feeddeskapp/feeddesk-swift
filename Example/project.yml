@@ -1,0 +1,55 @@
+name: FeedDeskExample
+options:
+  bundleIdPrefix: com.demirdev.feeddesk
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  FeedDesk:
+    path: ..
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    FEEDDESK_KEY: pk_test_example
+    FEEDDESK_API: http://localhost:17430
+targets:
+  FeedDeskExample:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    dependencies:
+      - package: FeedDesk
+        product: FeedDesk
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: FeedDesk Example
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        FEEDDESK_KEY: $(FEEDDESK_KEY)
+        FEEDDESK_API: $(FEEDDESK_API)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.demirdev.feeddesk.sdkexample.swift
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  FeedDeskExample:
+    build:
+      targets:
+        FeedDeskExample: all
+    run:
+      config: Debug
+      environmentVariables:
+        FEEDDESK_KEY: pk_test_example
+        FEEDDESK_API: http://localhost:17430

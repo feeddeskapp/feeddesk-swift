@@ -1,0 +1,103 @@
+import XCTest
+@testable import FeedDeskCore
+
+final class FeatureServiceTests: XCTestCase {
+    private func route(_ handler: @escaping @Sendable (RecordedRequest) -> MockResponse) {
+        MockURLProtocol.reset { request in
+            request.path == "/sdk/v1/identify" ? Fixtures.identify(token: "tok") : handler(request)
+        }
+    }
+
+    func testBoardListSendsQueryAndVoteMethods() async throws {
+        let urls = Locked<[String]>([])
+        MockURLProtocol.reset { request in
+            if request.path == "/sdk/v1/identify" { return Fixtures.identify(token: "tok") }
+            urls.withLock { $0.append(request.method + " " + request.path) }
+            switch request.path {
+            case "/sdk/v1/board": return .json(200, #"{"items":[],"nextCursor":"n2","total":0}"#)
+            default: return .json(201, #"{"id":"x","voteCount":2,"voted":true}"#)
+            }
+        }
+        let engine = EngineHarness().engine
+        let page = try await engine.board.list(sort: .newest, query: " koyu ", cursor: "abc")
+        XCTAssertEqual(page.nextCursor, "n2")
+        let vote = try await engine.board.vote(id: "x")
+        XCTAssertEqual(vote, VoteResult(id: "x", voteCount: 2, voted: true))
+        _ = try await engine.board.unvote(id: "x")
+        XCTAssertEqual(urls.value, ["GET /sdk/v1/board", "POST /sdk/v1/board/x/vote", "DELETE /sdk/v1/board/x/vote"])
+    }
+
+    func testAuthorUnvoteMapsToValidationError() async {
+        route { _ in .json(400, #"{"message":"Authors cannot remove their own vote","error":"Bad Request","statusCode":400}"#) }
+        do {
+            _ = try await EngineHarness().engine.board.unvote(id: "x")
+            XCTFail("Expected failure")
+        } catch {
+            XCTAssertEqual(error as? FeedDeskError, .validation("Authors cannot remove their own vote"))
+        }
+    }
+
+    func testPushTokenRegistrationAndRemoval() async throws {
+        let bodies = Locked<[(String, Data)]>([])
+        route { request in
+            bodies.withLock { $0.append((request.method, request.body)) }
+            return .json(201, #"{"id":"d1","provider":"apns","platform":"ios"}"#)
+        }
+        let harness = EngineHarness()
+        try await harness.engine.push.register(deviceToken: Data([0xde, 0xad, 0xbe, 0xef]), sandbox: true)
+        let sent = try JSONDecoder().decode(PushTokenRequest.self, from: bodies.value[0].1)
+        XCTAssertEqual(sent, PushTokenRequest(token: "deadbeef", platform: "ios", provider: "apns", sandbox: true, locale: "tr-TR", timezone: "Europe/Istanbul"))
+        XCTAssertEqual(harness.engine.push.storedToken, StoredPushToken(token: "deadbeef", sandbox: true))
+
+        try await harness.engine.push.removeToken()
+        XCTAssertEqual(bodies.value[1].0, "DELETE")
+        XCTAssertEqual(try JSONDecoder().decode(PushTokenRemoval.self, from: bodies.value[1].1).token, "deadbeef")
+        XCTAssertNil(harness.engine.push.storedToken)
+    }
+
+    func testMarketingOptInPatchesPreferences() async throws {
+        route { request in
+            XCTAssertEqual(request.method, "PATCH")
+            XCTAssertEqual(request.path, "/sdk/v1/preferences")
+            return .json(200, #"{"marketingOptIn":true,"marketingOptInAt":"2026-11-25T04:43:27.096Z"}"#)
+        }
+        let engine = EngineHarness().engine
+        XCTAssertNil(engine.push.marketingOptIn)
+        let response = try await engine.push.setMarketingOptIn(true)
+        XCTAssertTrue(response.marketingOptIn)
+        XCTAssertEqual(engine.push.marketingOptIn, true)
+    }
+
+    func testInboxAndChatEndpoints() async throws {
+        let paths = Locked<[String]>([])
+        route { request in
+            paths.withLock { $0.append(request.method + " " + request.path) }
+            switch request.path {
+            case "/sdk/v1/inbox":
+                return .json(200, #"{"items":[{"id":"i1","kind":"chat_reply","title":"t","body":"b","deepLink":"feeddesk://chat/c1","payload":{"id":"c1"},"createdAt":"2026-11-25T04:43:27.035Z"}]}"#)
+            case "/sdk/v1/chat/status":
+                return .json(200, #"{"enabled":true,"online":false,"businessHours":null}"#)
+            case "/sdk/v1/conversations/c1/messages":
+                return .json(200, #"{"items":[],"hasMore":false,"nextBefore":null}"#)
+            default:
+                return .json(200, #"{"ok":true}"#)
+            }
+        }
+        let engine = EngineHarness().engine
+        let items = try await engine.inbox.unseen()
+        XCTAssertEqual(items.first?.link, FeedDeskDeepLink(type: "chat", id: "c1"))
+        try await engine.inbox.markSeen(ids: ["i1"])
+        try await engine.inbox.markSeen(ids: [])
+        let status = try await engine.chat.status()
+        XCTAssertEqual(status, ChatStatus(enabled: true, online: false))
+        _ = try await engine.chat.messages(conversationId: "c1", before: "m9", limit: 30)
+        try await engine.chat.markRead(conversationId: "c1")
+        XCTAssertEqual(paths.value, [
+            "GET /sdk/v1/inbox",
+            "POST /sdk/v1/inbox/seen",
+            "GET /sdk/v1/chat/status",
+            "GET /sdk/v1/conversations/c1/messages",
+            "POST /sdk/v1/conversations/c1/read"
+        ])
+    }
+}

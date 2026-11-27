@@ -1,0 +1,256 @@
+#if canImport(UIKit)
+import FeedDeskCore
+import PhotosUI
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+struct ChatComposerView: View {
+    @ObservedObject var model: ChatThreadModel
+
+    @State private var showsLegacyPicker = false
+    @State private var showsFileImporter = false
+    @FocusState private var isFocused: Bool
+    @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if !model.attachments.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(model.attachments) { attachment in
+                            AttachmentPreview(attachment: attachment) { model.removeAttachment(attachment) }
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                }
+            }
+            if model.attachmentFailed {
+                Text(t("chat.attachmentFailed"))
+                    .font(.footnote)
+                    .foregroundColor(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                if model.screenshot != nil {
+                    iconButton(symbol: "camera.viewfinder", label: t("screenshot.add"), action: model.addScreenshot)
+                        .disabled(!model.canAddAttachment)
+                }
+                photoPicker
+                iconButton(symbol: "doc.badge.plus", label: t("chat.attach") + ", PDF") { showsFileImporter = true }
+                    .disabled(!model.canAddAttachment)
+                ComposerTextField(placeholder: t("chat.placeholder"), text: $model.draft)
+                    .focused($isFocused)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color(.separator), lineWidth: 0.5))
+                Button(action: model.send) {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 32))
+                        .foregroundColor(model.canSend ? appearance.primary : Color(.tertiaryLabel))
+                }
+                .disabled(!model.canSend)
+                .accessibilityLabel(t("action.send"))
+                .frame(minWidth: 44, minHeight: 44)
+            }
+            .padding(.horizontal, 10)
+        }
+        .padding(.vertical, 8)
+        .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
+        .fileImporter(isPresented: $showsFileImporter, allowedContentTypes: [.pdf], allowsMultipleSelection: false) { result in
+            if case .success(let urls) = result, let url = urls.first {
+                model.addDocument(at: url)
+            }
+        }
+        .sheet(isPresented: $showsLegacyPicker) {
+            LegacyPhotoPicker(limit: max(1, ChatThreadModel.maxAttachments - model.attachments.count)) { images in
+                model.addImages(images)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var photoPicker: some View {
+        if #available(iOS 16.0, *) {
+            ModernPhotoPicker(limit: max(1, ChatThreadModel.maxAttachments - model.attachments.count), label: t("chat.attach")) { images in
+                model.addImages(images)
+            }
+            .disabled(!model.canAddAttachment)
+        } else {
+            iconButton(symbol: "photo.on.rectangle", label: t("chat.attach")) { showsLegacyPicker = true }
+                .disabled(!model.canAddAttachment)
+        }
+    }
+
+    private func iconButton(symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundColor(appearance.primary)
+                .frame(minWidth: 36, minHeight: 44)
+        }
+        .accessibilityLabel(label)
+    }
+}
+
+private struct ComposerTextField: View {
+    let placeholder: String
+    @Binding var text: String
+
+    var body: some View {
+        if #available(iOS 16.0, *) {
+            TextField(placeholder, text: $text, axis: .vertical)
+                .lineLimit(1...5)
+                .accessibilityLabel(placeholder)
+        } else {
+            TextField(placeholder, text: $text)
+                .accessibilityLabel(placeholder)
+        }
+    }
+}
+
+private struct AttachmentPreview: View {
+    let attachment: ComposerAttachment
+    let remove: () -> Void
+
+    @Environment(\.feedDeskLocalizer) private var t
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Group {
+                if let preview = attachment.preview {
+                    Image(uiImage: preview)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    VStack(spacing: 4) {
+                        Image(systemName: "doc.richtext")
+                            .font(.title2)
+                        Text(attachment.upload.fileName)
+                            .font(.caption2)
+                            .lineLimit(1)
+                    }
+                    .padding(4)
+                    .foregroundColor(.secondary)
+                    .background(Color(.tertiarySystemFill))
+                }
+            }
+            .frame(width: 64, height: 64)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(attachment.upload.fileName)
+            Button(action: remove) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.body)
+                    .foregroundColor(.white)
+                    .background(Circle().fill(Color.black.opacity(0.6)))
+            }
+            .offset(x: 6, y: -6)
+            .accessibilityLabel(t("screenshot.remove"))
+        }
+        .padding(.top, 6)
+    }
+}
+
+@available(iOS 16.0, *)
+private struct ModernPhotoPicker: View {
+    let limit: Int
+    let label: String
+    let onPick: ([UIImage]) -> Void
+
+    @State private var selection: [PhotosPickerItem] = []
+    @Environment(\.feedDeskAppearance) private var appearance
+
+    var body: some View {
+        let tint = appearance.primary
+        PhotosPicker(selection: $selection, maxSelectionCount: limit, matching: .images) {
+            Image(systemName: "photo.on.rectangle")
+                .font(.title3)
+                .foregroundColor(tint)
+                .frame(minWidth: 36, minHeight: 44)
+        }
+        .accessibilityLabel(label)
+        .onChange(of: selection) { items in
+            guard !items.isEmpty else { return }
+            selection = []
+            Task {
+                var images: [UIImage] = []
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        images.append(image)
+                    }
+                }
+                onPick(images)
+            }
+        }
+    }
+}
+
+private struct LegacyPhotoPicker: UIViewControllerRepresentable {
+    let limit: Int
+    let onPick: ([UIImage]) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick)
+    }
+
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var configuration = PHPickerConfiguration()
+        configuration.filter = .images
+        configuration.selectionLimit = limit
+        let controller = PHPickerViewController(configuration: configuration)
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: PHPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let onPick: ([UIImage]) -> Void
+
+        init(onPick: @escaping ([UIImage]) -> Void) {
+            self.onPick = onPick
+        }
+
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            picker.dismiss(animated: true)
+            let providers = results.map(\.itemProvider).filter { $0.canLoadObject(ofClass: UIImage.self) }
+            guard !providers.isEmpty else { return }
+            let onPick = self.onPick
+            let collector = ImageCollector(expected: providers.count) { images in
+                DispatchQueue.main.async { onPick(images) }
+            }
+            for provider in providers {
+                provider.loadObject(ofClass: UIImage.self) { object, _ in
+                    collector.add(object as? UIImage)
+                }
+            }
+        }
+    }
+}
+
+private final class ImageCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private var images: [UIImage] = []
+    private var remaining: Int
+    private let completion: ([UIImage]) -> Void
+
+    init(expected: Int, completion: @escaping ([UIImage]) -> Void) {
+        remaining = expected
+        self.completion = completion
+    }
+
+    func add(_ image: UIImage?) {
+        lock.lock()
+        if let image { images.append(image) }
+        remaining -= 1
+        let done = remaining == 0
+        let result = images
+        lock.unlock()
+        if done { completion(result) }
+    }
+}
+#endif

@@ -1,0 +1,184 @@
+@_exported import FeedDeskCore
+import Foundation
+
+public struct FeedDeskOptions: Sendable {
+    public var language: String?
+    public var theme: FeedDeskTheme?
+    public var brandColorHex: String?
+    public var onOfferTapped: (@MainActor @Sendable (String) -> Void)?
+
+    public init(
+        language: String? = nil,
+        theme: FeedDeskTheme? = nil,
+        brandColorHex: String? = nil,
+        onOfferTapped: (@MainActor @Sendable (String) -> Void)? = nil
+    ) {
+        self.language = language
+        self.theme = theme
+        self.brandColorHex = brandColorHex
+        self.onOfferTapped = onOfferTapped
+    }
+}
+
+@MainActor
+public protocol FeedDeskOfferHandling: AnyObject {
+    func handle(_ offer: FeedDeskOffer) async -> FeedDeskOfferOutcome
+}
+
+public enum FeedDesk {
+    public static let sdkName = "feeddesk-swift"
+    public static let sdkVersion = "0.2.0"
+    public static let defaultAPIURL = URL(string: "https://api.feeddesk.app")!
+
+    package struct Runtime: Sendable {
+        package let engine: FeedDeskEngine
+        package let options: FeedDeskOptions
+    }
+
+    package static let recorder = ContextRecorder()
+    package static let profile = Locked(UserProfile())
+    private static let runtimeStorage = Locked<Runtime?>(nil)
+    private static let revenueCatProviderStorage = Locked<(@Sendable () -> String?)?>(nil)
+
+    @MainActor
+    public static weak var offerHandler: FeedDeskOfferHandling?
+
+    public static var revenueCatAppUserIdProvider: (@Sendable () -> String?)? {
+        get { revenueCatProviderStorage.value }
+        set { revenueCatProviderStorage.withLock { $0 = newValue } }
+    }
+
+    package static func resolvedProfile() -> UserProfile {
+        var resolved = profile.value
+        if resolved.revenueCatAppUserId == nil, let provider = revenueCatAppUserIdProvider {
+            resolved.revenueCatAppUserId = provider()
+        }
+        return resolved
+    }
+
+    package static var runtime: Runtime? { runtimeStorage.value }
+    package static var engine: FeedDeskEngine? { runtime?.engine }
+
+    public static func configure(key: String, apiURL: URL = defaultAPIURL, options: FeedDeskOptions = FeedDeskOptions()) {
+        let sdk = SDKInfo(name: sdkName, version: sdkVersion)
+        let language = options.language
+        let engine = FeedDeskEngine(
+            key: key,
+            apiURL: apiURL,
+            recorder: recorder,
+            profile: { resolvedProfile() },
+            environment: {
+                ClientEnvironment.current(sdk: sdk, language: language, effectiveLanguage: FeedDeskStrings.effectiveLanguage(for: language))
+            },
+            session: FeedDeskEngine.defaultSession(),
+            secureStorage: KeychainWithFallbackStorage(),
+            cacheStorage: UserDefaultsStorage()
+        )
+        runtimeStorage.withLock { $0 = Runtime(engine: engine, options: options) }
+        #if canImport(UIKit)
+        Task { @MainActor in
+            FeedDeskPresenter.shared.bindEngine()
+        }
+        #endif
+    }
+
+    public static func identify(
+        userId: String? = nil,
+        email: String? = nil,
+        name: String? = nil,
+        traits: [String: FeedDeskValue] = [:],
+        revenueCatAppUserId: String? = nil
+    ) {
+        profile.withLock { profile in
+            profile.userId = userId
+            profile.email = email
+            profile.name = name
+            profile.setTraits(traits)
+            profile.revenueCatAppUserId = revenueCatAppUserId
+        }
+        engine?.refreshIdentity()
+        notifyIdentityChange(reset: false)
+    }
+
+    public static func reset() {
+        profile.withLock { $0 = UserProfile() }
+        engine?.reset()
+        notifyIdentityChange(reset: true)
+    }
+
+    public static func setMarketingOptIn(_ optIn: Bool) {
+        #if canImport(UIKit)
+        Task { @MainActor in
+            MarketingPreferenceModel.shared.set(optIn)
+        }
+        #else
+        profile.withLock { $0.marketingOptIn = optIn }
+        guard let push = engine?.push else { return }
+        Task { try? await push.setMarketingOptIn(optIn) }
+        #endif
+    }
+
+    public static var marketingOptIn: Bool? {
+        engine?.push.marketingOptIn ?? profile.value.marketingOptIn
+    }
+
+    public static func setPushToken(_ deviceToken: Data, sandbox: Bool? = nil) {
+        guard let push = engine?.push else { return }
+        let isSandbox = sandbox ?? APNsEnvironment.isSandbox
+        Task.detached(priority: .utility) {
+            try? await push.register(deviceToken: deviceToken, sandbox: isSandbox)
+        }
+    }
+
+    public static func removePushToken() {
+        guard let push = engine?.push else { return }
+        Task.detached(priority: .utility) {
+            try? await push.removeToken()
+        }
+    }
+
+    private static func notifyIdentityChange(reset: Bool) {
+        #if canImport(UIKit)
+        Task { @MainActor in
+            FeedDeskCenter.shared.identityDidChange(reset: reset)
+        }
+        #endif
+    }
+
+    public static func log(_ message: String, level: FeedDeskLogLevel = .info) {
+        recorder.log(message, level: level)
+    }
+
+    public static func track(_ event: String, data: [String: FeedDeskValue] = [:]) {
+        recorder.track(event, data: data)
+    }
+
+    public static func setScreen(_ name: String) {
+        recorder.setScreen(name)
+    }
+
+    public static func captureNetwork(in configuration: URLSessionConfiguration) {
+        FeedDeskNetworkProtocol.recorder = recorder
+        var classes = configuration.protocolClasses ?? []
+        guard !classes.contains(where: { $0 == FeedDeskNetworkProtocol.self }) else { return }
+        classes.insert(FeedDeskNetworkProtocol.self, at: 0)
+        configuration.protocolClasses = classes
+    }
+}
+
+enum APNsEnvironment {
+    static var isSandbox: Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        guard
+            let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+            let data = try? Data(contentsOf: url)
+        else { return false }
+        let text = String(decoding: data, as: UTF8.self)
+        guard let range = text.range(of: "<key>aps-environment</key>") else { return false }
+        let tail = text[range.upperBound...].prefix(80)
+        return tail.contains("development")
+        #endif
+    }
+}
