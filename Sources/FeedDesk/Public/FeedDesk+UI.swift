@@ -11,8 +11,14 @@ extension FeedDesk {
     }
 
     @MainActor
-    public static func show(tab: FeedDeskTab) {
-        FeedDeskPresenter.shared.present(destination: .tab(tab))
+    public static func show(tab: FeedDeskTab, exclusive: Bool = false) {
+        FeedDeskPresenter.shared.present(destination: .tab(tab), scope: FeedDeskTabScope(requested: exclusive ? [tab] : nil))
+    }
+
+    @MainActor
+    public static func show(tabs: [FeedDeskTab]) {
+        let scope = FeedDeskTabScope(requested: tabs)
+        FeedDeskPresenter.shared.present(destination: .tab(scope.requested?.first ?? .feedback), scope: scope)
     }
 
     @MainActor

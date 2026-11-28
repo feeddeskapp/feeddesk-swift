@@ -18,6 +18,7 @@ final class FeedDeskPresenter: ObservableObject {
     private var boundEngine: ObjectIdentifier?
     private weak var host: UIViewController?
     private var sheetContext: FeedDeskSheetContext?
+    @Published private(set) var windowTabs = FeedDeskWindowTabState()
     private weak var surveyHost: UIViewController?
     private var cachedLocalizer: (language: String, localizer: Localizer)?
     private var observers: [NSObjectProtocol] = []
@@ -90,7 +91,7 @@ final class FeedDeskPresenter: ObservableObject {
         present(destination: .tab(.feedback), feedbackType: type)
     }
 
-    func present(destination: FeedDeskDestination, feedbackType: FeedbackType? = nil) {
+    func present(destination: FeedDeskDestination, feedbackType: FeedbackType? = nil, scope: FeedDeskTabScope = .unrestricted) {
         guard FeedDesk.engine != nil else {
             print("[FeedDesk] FeedDesk.configure(key:) must be called before FeedDesk.show().")
             return
@@ -108,7 +109,8 @@ final class FeedDeskPresenter: ObservableObject {
             if let feedbackType {
                 sheetContext.feedback.choose(feedbackType)
             }
-            sheetContext.navigator.route(to: destination, availableTabs: availableTabs)
+            windowTabs.show(scope)
+            sheetContext.navigator.route(to: destination, availableTabs: resolveTabs(scope))
             return
         }
         guard
@@ -133,7 +135,7 @@ final class FeedDeskPresenter: ObservableObject {
             asksForEmail: FeedDesk.profile.value.email == nil
         )
         let navigator = FeedDeskNavigator(selectedTab: availableTabs.first ?? .feedback)
-        navigator.route(to: destination, availableTabs: remoteConfig == nil ? FeedDeskTab.allCases : availableTabs)
+        navigator.route(to: destination, availableTabs: resolveTabs(scope))
         let context = FeedDeskSheetContext(
             hubs: hubs,
             navigator: navigator,
@@ -159,6 +161,7 @@ final class FeedDeskPresenter: ObservableObject {
         }
         host = controller
         sheetContext = context
+        windowTabs.show(scope)
         isSheetVisible = true
         presenter.present(controller, animated: true)
         if remoteConfig == nil {
@@ -240,9 +243,22 @@ final class FeedDeskPresenter: ObservableObject {
         sheetDidDisappear()
     }
 
+    private func resolveTabs(_ scope: FeedDeskTabScope) -> [FeedDeskTab] {
+        guard remoteConfig != nil else {
+            return scope.resolve(visible: FeedDeskTab.allCases).tabs
+        }
+        let resolution = scope.resolve(visible: availableTabs)
+        if resolution.fellBack {
+            let requested = scope.requested?.map(\.rawValue).joined(separator: ", ") ?? ""
+            print("[FeedDesk] None of the requested tabs (\(requested)) are enabled for this project; showing all visible tabs.")
+        }
+        return resolution.tabs
+    }
+
     private func sheetDidDisappear() {
         host = nil
         sheetContext = nil
+        windowTabs.close()
         isSheetVisible = false
     }
 

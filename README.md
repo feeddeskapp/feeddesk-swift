@@ -52,6 +52,7 @@ When `.feedDesk()` is added to the root view, shake-to-open, screenshot capture 
 | `FeedDesk.reset()` | Call on sign-out: user info and session are deleted, and a new anonymous identity is generated. |
 | `FeedDesk.setMarketingOptIn(_:)` / `FeedDesk.marketingOptIn` | Marketing consent (`PATCH /sdk/v1/preferences`). Ready-made switch: `FeedDeskMarketingOptInToggle()` (Apple 4.5.4). |
 | `FeedDesk.show(tab:)` | Opens the `.feedback`, `.board`, `.roadmap`, `.changelog` or `.chat` tab. Tabs appear according to the server's `features` setting (the roadmap appears together with the board). |
+| `FeedDesk.show(tab:exclusive: true)` / `FeedDesk.show(tabs:)` | Opens the widget with only the given tab(s), in the given order (intersected with the tabs enabled on the server). With one tab the tab bar is hidden and its name is shown as the title. If none of the tabs is enabled, all visible tabs are shown and a warning is logged. The restriction lasts while the window is open; a new `show` replaces it, and push, deep link and `openChat` open unrestricted. |
 | `FeedDesk.openChat(conversationId:)` | Opens a new chat or the given chat. |
 | `FeedDesk.setPushToken(_:sandbox:)` / `removePushToken()` | Registers/deletes the APNs token as hex. If `sandbox` is not provided, it is inferred from the provisioning profile. |
 | `FeedDesk.handleNotification(userInfo:) -> Bool` | Handles the `feeddesk` push payload: opens the related screen and marks the in-app message as seen. Returns `false` if it is not a FeedDesk notification. |
@@ -65,6 +66,19 @@ When `.feedDesk()` is added to the root view, shake-to-open, screenshot capture 
 | `FeedDesk.openOnScreenshot` | If `true`, the bug report opens when the user takes a system screenshot (default `false`). |
 | `FeedDesk.captureNetwork(in:)` | Optional network metadata logging (see below). |
 | `FeedDeskLauncherButton()` | Ready-made "Feedback" button; hidden if `showLauncher` is off on the server. |
+| `FeedDeskSupportSection(tabs:title:showsTitle:showsDescriptions:)` | Ready-made "Support" `Section` for your settings `List`/`Form`: one row per enabled tab (icon, title, short description, unread badge on chat). A tap opens the widget with only that tab. Without `tabs`, all tabs enabled on the server are listed; before the configuration is known only the Feedback row is shown. |
+
+### Ready-made support list
+
+```swift
+Form {
+    Section("General") { /* your settings */ }
+    FeedDeskSupportSection()
+    FeedDeskSupportSection(tabs: [.chat, .feedback], title: "Contact", showsDescriptions: false)
+}
+```
+
+From your own button: `FeedDesk.show(tab: .roadmap, exclusive: true)`.
 
 ### Requests, roadmap, what's new, chat
 

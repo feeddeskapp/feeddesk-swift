@@ -1,3 +1,9 @@
+## Unreleased
+
+- `FeedDesk.show(tab:exclusive:)` and `FeedDesk.show(tabs:)` open the widget with only the given tabs; a single tab hides the tab bar and shows its title.
+- `FeedDeskSupportSection`: ready-made "Support" section for settings screens with one row per enabled tab and a chat unread badge.
+- New strings: `support.title`, `support.<tab>.description`.
+
 ## 0.2.0
 
 - Initial public release of the `FeedDesk` Swift package (iOS 15+, Swift 5.9+, strict concurrency).

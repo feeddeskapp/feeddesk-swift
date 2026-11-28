@@ -21,19 +21,22 @@ struct FeedDeskSheetView: View {
         feedback = context.feedback
     }
 
+    private var resolution: FeedDeskTabResolution {
+        presenter.windowTabs.scope.resolve(visible: presenter.remoteConfig?.visibleTabs ?? [.feedback])
+    }
+
     private var tabs: [FeedDeskTab] {
-        let visible = presenter.remoteConfig?.visibleTabs ?? [.feedback]
-        return visible.isEmpty ? [.feedback] : visible
+        resolution.tabs
     }
 
     private var selectedTab: FeedDeskTab {
-        tabs.contains(navigator.selectedTab) ? navigator.selectedTab : (tabs.first ?? .feedback)
+        resolution.selected(navigator.selectedTab)
     }
 
     var body: some View {
         NavigationView {
             VStack(spacing: 0) {
-                if tabs.count > 1 {
+                if resolution.showsTabBar {
                     FeedDeskTabBar(tabs: tabs, selection: $navigator.selectedTab) { tab in
                         tab == .chat ? unread.unreadChatCount : 0
                     }
@@ -54,7 +57,7 @@ struct FeedDeskSheetView: View {
                     }
                 }
                 ToolbarItem(placement: .principal) {
-                    Text(tabs.count > 1 ? t(selectedTab.titleKey) : "")
+                    Text(resolution.showsTitle ? t(selectedTab.titleKey) : "")
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                 }

@@ -34,6 +34,8 @@ struct HomeScreen: View {
                 Button("Feature requests") { FeedDesk.show(tab: .board) }
                 Button("Roadmap") { FeedDesk.show(tab: .roadmap) }
                 Button("What's new") { FeedDesk.show(tab: .changelog) }
+                Button("Roadmap only") { FeedDesk.show(tab: .roadmap, exclusive: true) }
+                Button("Chat and feedback only") { FeedDesk.show(tabs: [.chat, .feedback]) }
                 Button {
                     FeedDesk.openChat()
                 } label: {
@@ -97,6 +99,9 @@ struct HomeScreen: View {
                 NavigationLink("Open payment screen") {
                     PaymentScreen()
                 }
+                NavigationLink("Open settings screen") {
+                    SettingsScreen()
+                }
             }
         }
         .navigationTitle("FeedDesk Example")
@@ -125,5 +130,21 @@ struct PaymentScreen: View {
         }
         .navigationTitle("Payment")
         .feedDeskScreen("PaymentScreen")
+    }
+}
+
+struct SettingsScreen: View {
+    @State private var notifications = true
+
+    var body: some View {
+        Form {
+            Section("General") {
+                Toggle("Notifications", isOn: $notifications)
+            }
+            FeedDeskSupportSection()
+            FeedDeskSupportSection(tabs: [.chat, .feedback], title: "Contact", showsDescriptions: false)
+        }
+        .navigationTitle("Settings")
+        .feedDeskScreen("SettingsScreen")
     }
 }
