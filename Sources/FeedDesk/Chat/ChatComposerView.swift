@@ -8,7 +8,8 @@ import UniformTypeIdentifiers
 struct ChatComposerView: View {
     @ObservedObject var model: ChatThreadModel
 
-    @State private var showsLegacyPicker = false
+    @State private var showsAttachmentOptions = false
+    @State private var showsPhotoPicker = false
     @State private var showsFileImporter = false
     @FocusState private var isFocused: Bool
     @Environment(\.feedDeskLocalizer) private var t
@@ -34,13 +35,7 @@ struct ChatComposerView: View {
                     .padding(.horizontal, 12)
             }
             HStack(alignment: .bottom, spacing: 8) {
-                if model.screenshot != nil {
-                    iconButton(symbol: "camera.viewfinder", label: t("screenshot.add"), action: model.addScreenshot)
-                        .disabled(!model.canAddAttachment)
-                }
-                photoPicker
-                iconButton(symbol: "doc.badge.plus", label: t("chat.attach") + ", PDF") { showsFileImporter = true }
-                    .disabled(!model.canAddAttachment)
+                attachButton
                 ComposerTextField(placeholder: t("chat.placeholder"), text: $model.draft)
                     .feedDeskTextColor()
                     .focused($isFocused)
@@ -66,24 +61,24 @@ struct ChatComposerView: View {
                 model.addDocument(at: url)
             }
         }
-        .sheet(isPresented: $showsLegacyPicker) {
-            LegacyPhotoPicker(limit: max(1, ChatThreadModel.maxAttachments - model.attachments.count)) { images in
-                model.addImages(images)
-            }
-        }
+        .photoPicker(isPresented: $showsPhotoPicker, limit: photoLimit, onPick: model.addImages)
     }
 
-    @ViewBuilder
-    private var photoPicker: some View {
-        if #available(iOS 16.0, *) {
-            ModernPhotoPicker(limit: max(1, ChatThreadModel.maxAttachments - model.attachments.count), label: t("chat.attach")) { images in
-                model.addImages(images)
-            }
+    private var photoLimit: Int {
+        max(1, ChatThreadModel.maxAttachments - model.attachments.count)
+    }
+
+    private var attachButton: some View {
+        iconButton(symbol: "paperclip", label: t("chat.attach")) { showsAttachmentOptions = true }
             .disabled(!model.canAddAttachment)
-        } else {
-            iconButton(symbol: "photo.on.rectangle", label: t("chat.attach")) { showsLegacyPicker = true }
-                .disabled(!model.canAddAttachment)
-        }
+            .confirmationDialog(t("chat.attach"), isPresented: $showsAttachmentOptions, titleVisibility: .hidden) {
+                if model.screenshot != nil {
+                    Button(t("screenshot.add"), action: model.addScreenshot)
+                }
+                Button(t("chat.attachPhoto")) { showsPhotoPicker = true }
+                Button(t("chat.attachPdf")) { showsFileImporter = true }
+                Button(t("action.cancel"), role: .cancel) {}
+            }
     }
 
     private func iconButton(symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -157,37 +152,43 @@ private struct AttachmentPreview: View {
     }
 }
 
+private extension View {
+    @ViewBuilder
+    func photoPicker(isPresented: Binding<Bool>, limit: Int, onPick: @escaping ([UIImage]) -> Void) -> some View {
+        if #available(iOS 16.0, *) {
+            modifier(ModernPhotoPicker(isPresented: isPresented, limit: limit, onPick: onPick))
+        } else {
+            sheet(isPresented: isPresented) {
+                LegacyPhotoPicker(limit: limit, onPick: onPick)
+            }
+        }
+    }
+}
+
 @available(iOS 16.0, *)
-private struct ModernPhotoPicker: View {
+private struct ModernPhotoPicker: ViewModifier {
+    @Binding var isPresented: Bool
     let limit: Int
-    let label: String
     let onPick: ([UIImage]) -> Void
 
     @State private var selection: [PhotosPickerItem] = []
-    @Environment(\.feedDeskAppearance) private var appearance
 
-    var body: some View {
-        let tint = appearance.primary
-        PhotosPicker(selection: $selection, maxSelectionCount: limit, matching: .images) {
-            Image(systemName: "photo.on.rectangle")
-                .font(appearance.font(.title3))
-                .foregroundColor(tint)
-                .frame(minWidth: 36, minHeight: 44)
-        }
-        .accessibilityLabel(label)
-        .onChange(of: selection) { items in
-            guard !items.isEmpty else { return }
-            selection = []
-            Task {
-                var images: [UIImage] = []
-                for item in items {
-                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                        images.append(image)
+    func body(content: Content) -> some View {
+        content
+            .photosPicker(isPresented: $isPresented, selection: $selection, maxSelectionCount: limit, matching: .images)
+            .onChange(of: selection) { items in
+                guard !items.isEmpty else { return }
+                selection = []
+                Task {
+                    var images: [UIImage] = []
+                    for item in items {
+                        if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                            images.append(image)
+                        }
                     }
+                    onPick(images)
                 }
-                onPick(images)
             }
-        }
     }
 }
 
