@@ -5,6 +5,7 @@
 - `FeedDeskSupportSection`: ready-made "Support" section for settings screens with one row per enabled tab and a chat unread badge.
 - New strings: `support.title`, `support.<tab>.description`.
 - Chat: team messages can carry section buttons (`payload.actions`); tapping one opens that widget section (feedback, bug report, feature request, requests board, roadmap, what's new). Buttons for tabs that are turned off are hidden.
+- Chat is one continuous thread: no conversation list or "new chat" button, the composer is always visible and a date divider marks where a new conversation starts. Uses `/sdk/v1/chat/messages` and `/sdk/v1/chat/read`; `FeedDesk.openChat()` no longer takes a conversation id and `FeedDeskDestination.conversation(_:)` is now `.chat` (`feeddesk://chat/<id>` opens the thread).
 - Retention: tapping a win-back offer push or an `offer` in-app inbox banner opens a standalone offer card (shown/tapped/dismissed are tracked). Needs the retention feature; ignored without an offer payload. New `FeedDeskDestination.offer` case and `FeedDeskNotificationPayload.offer`.
 
 ## 0.2.0

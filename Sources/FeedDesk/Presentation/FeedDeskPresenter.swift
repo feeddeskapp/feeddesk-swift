@@ -206,7 +206,7 @@ final class FeedDeskPresenter: ObservableObject {
             offers: hubs.offers,
             onClose: { [weak self] in self?.dismissSurvey() },
             onReportBug: { [weak self] in self?.dismissSurvey { self?.present(destination: .tab(.feedback), feedbackType: .bug) } },
-            onOpenChat: { [weak self] in self?.dismissSurvey { self?.present(destination: .conversation(nil)) } }
+            onOpenChat: { [weak self] in self?.dismissSurvey { self?.present(destination: .chat) } }
         )
         presentRetentionSheet(root, from: presenter)
     }

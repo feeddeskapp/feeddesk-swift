@@ -29,7 +29,7 @@ final class FeedDeskCenter {
         }
         let chat = ChatHub(engine: engine)
         let inbox = InboxCenter(service: engine.inbox)
-        chat.onTeamMessage = { [weak inbox] _ in
+        chat.onTeamMessage = { [weak inbox] in
             Task {
                 try? await Task.sleep(nanoseconds: 800_000_000)
                 await inbox?.refresh(force: true)

@@ -5,15 +5,9 @@ import SwiftUI
 @MainActor
 final class FeedDeskNavigator: ObservableObject {
     @Published var selectedTab: FeedDeskTab
-    @Published var conversationRequest: ConversationRequest?
     @Published var boardItemRequest: String?
     @Published var feedbackItemRequest: String?
     @Published var showsMyFeedback = false
-
-    struct ConversationRequest: Equatable, Identifiable {
-        let id = UUID()
-        let conversationId: String?
-    }
 
     init(selectedTab: FeedDeskTab) {
         self.selectedTab = selectedTab
@@ -31,9 +25,8 @@ final class FeedDeskNavigator: ObservableObject {
         case .feedbackItem(let id):
             selectedTab = .feedback
             feedbackItemRequest = id
-        case .conversation(let id):
+        case .chat:
             selectedTab = .chat
-            conversationRequest = ConversationRequest(conversationId: id)
         case .survey, .offer:
             break
         }

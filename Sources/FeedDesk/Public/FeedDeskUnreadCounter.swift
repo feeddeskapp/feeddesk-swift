@@ -27,7 +27,7 @@ public final class FeedDeskUnreadCounter: ObservableObject {
 
     func bind(chat: ChatHub, inbox: InboxCenter) {
         sources.send((
-            chat.$conversations.map { $0.reduce(0) { $0 + max(0, $1.unread) } }.eraseToAnyPublisher(),
+            chat.$unread.eraseToAnyPublisher(),
             inbox.$items.map { $0.filter { !$0.isChatReply }.count }.eraseToAnyPublisher()
         ))
     }

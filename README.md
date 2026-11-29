@@ -53,7 +53,7 @@ When `.feedDesk()` is added to the root view, shake-to-open, screenshot capture 
 | `FeedDesk.setMarketingOptIn(_:)` / `FeedDesk.marketingOptIn` | Marketing consent (`PATCH /sdk/v1/preferences`). Ready-made switch: `FeedDeskMarketingOptInToggle()` (Apple 4.5.4). |
 | `FeedDesk.show(tab:)` | Opens the `.feedback`, `.board`, `.roadmap`, `.changelog` or `.chat` tab. Tabs appear according to the server's `features` setting (the roadmap appears together with the board). |
 | `FeedDesk.show(tab:exclusive: true)` / `FeedDesk.show(tabs:)` | Opens the widget with only the given tab(s), in the given order (intersected with the tabs enabled on the server). With one tab the tab bar is hidden and its name is shown as the title. If none of the tabs is enabled, all visible tabs are shown and a warning is logged. The restriction lasts while the window is open; a new `show` replaces it, and push, deep link and `openChat` open unrestricted. |
-| `FeedDesk.openChat(conversationId:)` | Opens a new chat or the given chat. |
+| `FeedDesk.openChat()` | Opens the chat thread. |
 | `FeedDesk.setPushToken(_:sandbox:)` / `removePushToken()` | Registers/deletes the APNs token as hex. If `sandbox` is not provided, it is inferred from the provisioning profile. |
 | `FeedDesk.handleNotification(userInfo:) -> Bool` | Handles the `feeddesk` push payload: opens the related screen and marks the in-app message as seen. Returns `false` if it is not a FeedDesk notification. |
 | `FeedDesk.handleDeepLink(_:) -> Bool` | Opens `feeddesk://<type>/<id>` links. |
@@ -82,7 +82,7 @@ From your own button: `FeedDesk.show(tab: .roadmap, exclusive: true)`.
 
 ### Requests, roadmap, what's new, chat
 
-The window's tabs come from the project settings on the server. On the board, voting updates instantly (optimistic); the author of a request cannot withdraw their own vote. What's new is rendered as Markdown. The "Message us" tab supports online/offline status, the chat list, older messages on scroll up, photo and screenshot attachments, two-way "typing" indicators and read receipts. The real-time connection is established with socket.io (`/sdk` namespace) over `URLSessionWebSocketTask`, without third-party dependencies; it closes when the app goes to the background and reconnects when it returns to the foreground.
+The window's tabs come from the project settings on the server. On the board, voting updates instantly (optimistic); the author of a request cannot withdraw their own vote. What's new is rendered as Markdown. The "Message us" tab is a single continuous thread (the server decides which conversation a message belongs to; a date divider marks where a new conversation starts) with online/offline status, older messages on scroll up, photo and screenshot attachments, two-way "typing" indicators and read receipts. The real-time connection is established with socket.io (`/sdk` namespace) over `URLSessionWebSocketTask`, without third-party dependencies; it closes when the app goes to the background and reconnects when it returns to the foreground.
 
 ### Push and in-app messages
 

@@ -83,7 +83,7 @@ package final class FeedDeskEngine: Sendable {
         identity
     }
 
-    package func conversationContext(device: DeviceSnapshot, screen: String?) -> FeedbackContext {
+    package func chatContext(device: DeviceSnapshot, screen: String?) -> FeedbackContext {
         builder.buildContext(
             device: device,
             screen: screen,

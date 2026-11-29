@@ -101,7 +101,7 @@ struct FeedDeskSheetView: View {
         case .changelog:
             ChangelogView(resource: context.changelog)
         case .chat:
-            ChatHomeView(hub: context.hubs.chat, navigator: navigator) { context.makeThread(conversationId: $0) }
+            ChatThreadView(model: context.chatThread, hub: context.hubs.chat)
         }
     }
 }

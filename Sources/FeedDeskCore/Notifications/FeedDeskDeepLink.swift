@@ -5,7 +5,7 @@ public enum FeedDeskDestination: Sendable, Equatable {
     case tab(FeedDeskTab)
     case boardItem(String)
     case feedbackItem(String)
-    case conversation(String?)
+    case chat
     case survey(String?)
     case offer(String?)
 }
@@ -38,7 +38,7 @@ public struct FeedDeskDeepLink: Sendable, Equatable {
     public var destination: FeedDeskDestination {
         switch type {
         case "chat", "conversation":
-            return .conversation(id)
+            return .chat
         case "feedback":
             return id.map(FeedDeskDestination.feedbackItem) ?? .tab(.feedback)
         case "board":

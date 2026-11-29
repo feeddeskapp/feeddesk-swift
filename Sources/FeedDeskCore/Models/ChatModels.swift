@@ -21,40 +21,6 @@ package struct ChatStatus: Codable, Sendable, Equatable {
     }
 }
 
-package struct ConversationSummary: Codable, Sendable, Equatable, Identifiable {
-    package var id: String
-    package var status: String
-    package var subject: String?
-    package var lastMessageAt: String?
-    package var lastMessagePreview: String?
-    package var unread: Int
-    package var createdAt: String?
-
-    package init(
-        id: String,
-        status: String = "open",
-        subject: String? = nil,
-        lastMessageAt: String? = nil,
-        lastMessagePreview: String? = nil,
-        unread: Int = 0,
-        createdAt: String? = nil
-    ) {
-        self.id = id
-        self.status = status
-        self.subject = subject
-        self.lastMessageAt = lastMessageAt
-        self.lastMessagePreview = lastMessagePreview
-        self.unread = unread
-        self.createdAt = createdAt
-    }
-
-    package var isClosed: Bool { status == "closed" }
-}
-
-package struct ConversationList: Codable, Sendable, Equatable {
-    package var items: [ConversationSummary]
-}
-
 package struct ChatAttachment: Codable, Sendable, Equatable, Identifiable {
     package var id: String
     package var kind: String?
@@ -211,33 +177,30 @@ package struct MessagePage: Codable, Sendable, Equatable {
     package var items: [ChatMessage]
     package var hasMore: Bool
     package var nextBefore: String?
+    package var unread: Int
 
-    package init(items: [ChatMessage], hasMore: Bool, nextBefore: String?) {
+    package init(items: [ChatMessage], hasMore: Bool, nextBefore: String?, unread: Int = 0) {
         self.items = items
         self.hasMore = hasMore
         self.nextBefore = nextBefore
+        self.unread = unread
     }
-}
 
-package struct ConversationReference: Codable, Sendable, Equatable {
-    package var id: String
-    package var status: String?
-    package var subject: String?
-}
+    private enum CodingKeys: String, CodingKey {
+        case items, hasMore, nextBefore, unread
+    }
 
-package struct StartConversationResponse: Codable, Sendable, Equatable {
-    package var conversation: ConversationReference
-    package var message: ChatMessage
-}
-
-package struct StartConversationRequest: Codable, Sendable, Equatable {
-    package var message: String
-    package var subject: String?
-    package var attachmentIds: [String]?
-    package var context: FeedbackContext?
+    package init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        items = try container.decodeIfPresent([ChatMessage].self, forKey: .items) ?? []
+        hasMore = try container.decodeIfPresent(Bool.self, forKey: .hasMore) ?? false
+        nextBefore = try container.decodeIfPresent(String.self, forKey: .nextBefore)
+        unread = try container.decodeIfPresent(Int.self, forKey: .unread) ?? 0
+    }
 }
 
 package struct SendMessageRequest: Codable, Sendable, Equatable {
     package var body: String?
     package var attachmentIds: [String]?
+    package var context: FeedbackContext?
 }

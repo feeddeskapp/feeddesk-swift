@@ -15,19 +15,16 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     static let maxAttachments = 5
     static let maxFileBytes = 10 * 1024 * 1024
 
-    @Published private(set) var conversationId: String?
     @Published private(set) var timeline = ChatTimeline()
-    @Published private(set) var status: String?
     @Published private(set) var attachments: [ComposerAttachment] = []
     @Published private(set) var isLoadingInitial = false
     @Published private(set) var isLoadingOlder = false
     @Published private(set) var loadFailed = false
     @Published private(set) var attachmentFailed = false
-    @Published private(set) var isStarting = false
     @Published var draft = "" {
         didSet {
-            guard draft != oldValue, !draft.isEmpty, let conversationId else { return }
-            hub.sendTyping(conversationId: conversationId)
+            guard draft != oldValue, !draft.isEmpty else { return }
+            hub.sendTyping()
         }
     }
 
@@ -35,39 +32,26 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     private let hub: ChatHub
     private let service: ChatServicing
     private let contextProvider: () -> FeedbackContext
-    private let onRead: (String) -> Void
+    private let onRead: () -> Void
     private var hasLoaded = false
     private var pendingUploads: [String: (body: String, uploads: [AttachmentUpload])] = [:]
 
     init(
-        conversationId: String?,
         hub: ChatHub,
         service: ChatServicing,
         screenshot: UIImage?,
         contextProvider: @escaping () -> FeedbackContext,
-        onRead: @escaping (String) -> Void
+        onRead: @escaping () -> Void
     ) {
-        self.conversationId = conversationId
         self.hub = hub
         self.service = service
         self.screenshot = screenshot
         self.contextProvider = contextProvider
         self.onRead = onRead
-        self.status = conversationId.flatMap { hub.conversation(id: $0)?.status }
-    }
-
-    var isClosed: Bool { status == "closed" }
-
-    var typingName: String? {
-        conversationId.flatMap { hub.typing[$0] }
     }
 
     var canSend: Bool {
-        let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if conversationId == nil {
-            return hasText && !isStarting
-        }
-        return hasText || !attachments.isEmpty
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty
     }
 
     var canAddAttachment: Bool {
@@ -76,9 +60,7 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
 
     func appear() {
         hub.activate(self)
-        if let conversationId {
-            onRead(conversationId)
-        }
+        onRead()
         guard !hasLoaded else {
             markReadIfNeeded()
             return
@@ -92,13 +74,12 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     }
 
     func loadInitial() async {
-        guard let conversationId else { return }
         isLoadingInitial = timeline.messages.isEmpty
         loadFailed = false
         do {
-            let page = try await service.messages(conversationId: conversationId, before: nil, limit: Self.pageSize)
+            let page = try await service.messages(before: nil, limit: Self.pageSize)
             timeline.replace(with: page)
-            markReadIfNeeded()
+            markReadIfNeeded(serverUnread: page.unread)
         } catch {
             loadFailed = timeline.messages.isEmpty
         }
@@ -106,10 +87,10 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     }
 
     func loadOlder() {
-        guard let conversationId, timeline.hasMoreBefore, !isLoadingOlder, let before = timeline.nextBefore else { return }
+        guard timeline.hasMoreBefore, !isLoadingOlder, let before = timeline.nextBefore else { return }
         isLoadingOlder = true
         Task {
-            if let page = try? await service.messages(conversationId: conversationId, before: before, limit: Self.pageSize) {
+            if let page = try? await service.messages(before: before, limit: Self.pageSize) {
                 timeline.prepend(page)
             }
             isLoadingOlder = false
@@ -117,22 +98,17 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     }
 
     func resync() {
-        guard let conversationId, hasLoaded else { return }
+        guard hasLoaded else { return }
         Task {
-            if let page = try? await service.messages(conversationId: conversationId, before: nil, limit: Self.pageSize) {
+            if let page = try? await service.messages(before: nil, limit: Self.pageSize) {
                 timeline.merge(page.items)
-                markReadIfNeeded()
+                markReadIfNeeded(serverUnread: page.unread)
             }
         }
     }
 
     func receive(_ message: ChatMessage) {
         timeline.insert(message)
-        switch message.systemEvent?.event {
-        case "closed": status = "closed"
-        case "reopened": status = "open"
-        default: break
-        }
         if message.sender == .team {
             markReadIfNeeded()
         }
@@ -140,10 +116,6 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
 
     func applyRead(upTo readAt: String) {
         timeline.markRead(upTo: readAt)
-    }
-
-    func applyStatus(_ status: String) {
-        self.status = status
     }
 
     func addScreenshot() {
@@ -209,13 +181,8 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     private func deliver(pendingId: String) {
         guard let payload = pendingUploads[pendingId] else { return }
         let service = self.service
-        let context = conversationId == nil ? contextProvider() : nil
-        let existingId = conversationId
-        if existingId == nil {
-            isStarting = true
-        }
+        let context = contextProvider()
         Task {
-            defer { isStarting = false }
             do {
                 var attachmentIds: [String] = []
                 for upload in payload.uploads {
@@ -226,37 +193,21 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
                         throw error
                     }
                 }
-                let message: ChatMessage
-                if let existingId {
-                    message = try await service.send(conversationId: existingId, body: payload.body, attachmentIds: attachmentIds)
-                    hub.didSend(message)
-                } else {
-                    let response = try await service.start(message: payload.body, attachmentIds: attachmentIds, context: context)
-                    message = response.message
-                    conversationId = response.conversation.id
-                    status = response.conversation.status ?? "open"
-                    hasLoaded = true
-                    hub.didStart(conversation: response.conversation, message: message)
-                    hub.activate(self)
-                }
-                if status == "closed" {
-                    status = "open"
-                }
+                let message = try await service.send(body: payload.body, attachmentIds: attachmentIds, context: context)
                 pendingUploads[pendingId] = nil
                 timeline.confirmPending(id: pendingId, with: message)
+                hub.requestRealtime()
             } catch {
                 timeline.failPending(id: pendingId)
             }
         }
     }
 
-    private func markReadIfNeeded() {
-        guard let conversationId else { return }
+    private func markReadIfNeeded(serverUnread: Int = 0) {
         let hasUnreadTeamMessage = timeline.messages.contains { $0.sender == .team && $0.readAt == nil }
-        let summaryUnread = hub.conversation(id: conversationId)?.unread ?? 0
-        guard hasUnreadTeamMessage || summaryUnread > 0 else { return }
-        hub.markRead(conversationId: conversationId)
-        onRead(conversationId)
+        guard hasUnreadTeamMessage || serverUnread > 0 || hub.unread > 0 else { return }
+        hub.markRead()
+        onRead()
     }
 
     private func add(image: UIImage, kind: String, fileName: String) {

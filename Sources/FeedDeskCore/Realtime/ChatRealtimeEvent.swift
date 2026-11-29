@@ -41,7 +41,3 @@ package enum ChatRealtimeEvent: Sendable, Equatable {
     private struct TypingPayload: Decodable { let conversationId: String; let name: String? }
     private struct ReadPayload: Decodable { let conversationId: String; let readAt: String }
 }
-
-package struct TypingRequest: Codable, Sendable, Equatable {
-    package var conversationId: String
-}

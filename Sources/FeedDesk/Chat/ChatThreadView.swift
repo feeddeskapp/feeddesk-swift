@@ -3,7 +3,7 @@ import FeedDeskCore
 import SwiftUI
 
 struct ChatThreadView: View {
-    @StateObject private var model: ChatThreadModel
+    @ObservedObject var model: ChatThreadModel
     @ObservedObject var hub: ChatHub
 
     @State private var pinnedFirstId: String?
@@ -11,11 +11,6 @@ struct ChatThreadView: View {
     @Environment(\.feedDeskAppearance) private var appearance
 
     private static let bottomId = "feeddesk.chat.bottom"
-
-    init(model: ChatThreadModel, hub: ChatHub) {
-        _model = StateObject(wrappedValue: model)
-        self.hub = hub
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,21 +21,9 @@ struct ChatThreadView: View {
                 .background(appearance.surface)
             FeedDeskDivider()
             messages
-            if model.isClosed {
-                Text(t("chat.closed"))
-                    .font(appearance.font(.footnote))
-                    .foregroundColor(appearance.mutedText)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
-                    .background(appearance.subtleFill)
-            }
             ChatComposerView(model: model)
         }
         .background(appearance.background.ignoresSafeArea())
-        .navigationTitle(t("chat.title"))
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: model.appear)
         .onDisappear(perform: model.disappear)
     }
@@ -64,7 +47,11 @@ struct ChatThreadView: View {
                     } else if model.timeline.isEmpty {
                         MessageStateView(symbol: "bubble.left.and.bubble.right", title: t("chat.empty.title"), message: t("chat.empty.message"))
                     }
+                    let conversationStarts = model.timeline.conversationStartIds
                     ForEach(model.timeline.messages) { message in
+                        if conversationStarts.contains(message.id) {
+                            ConversationDivider(createdAt: message.createdAt)
+                        }
                         ChatMessageRow(
                             message: message,
                             showsRead: message.id == model.timeline.lastReadOwnMessageId
@@ -79,7 +66,7 @@ struct ChatThreadView: View {
                         )
                         .id(pending.id)
                     }
-                    if let name = model.typingName {
+                    if let name = hub.typingName {
                         TypingIndicatorRow(name: name)
                     }
                     Color.clear
@@ -91,7 +78,7 @@ struct ChatThreadView: View {
             }
             .onChange(of: model.timeline.lastMessageId) { _ in scrollToBottom(proxy) }
             .onChange(of: model.timeline.pending.count) { _ in scrollToBottom(proxy) }
-            .onChange(of: model.typingName) { _ in scrollToBottom(proxy) }
+            .onChange(of: hub.typingName) { _ in scrollToBottom(proxy) }
             .onChange(of: model.isLoadingInitial) { loading in
                 if !loading { scrollToBottom(proxy, animated: false) }
             }
@@ -110,6 +97,55 @@ struct ChatThreadView: View {
         } else {
             proxy.scrollTo(Self.bottomId, anchor: .bottom)
         }
+    }
+}
+
+struct ChatStatusLine: View {
+    let status: ChatStatus?
+
+    @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
+
+    var body: some View {
+        let online = status?.online ?? false
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Circle()
+                .fill(online ? Color.green : Color.gray)
+                .frame(width: 9, height: 9)
+                .accessibilityHidden(true)
+            Text(t(online ? "chat.subtitle.online" : "chat.subtitle.offline"))
+                .font(appearance.font(.subheadline))
+                .foregroundColor(appearance.mutedText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .opacity(status == nil ? 0 : 1)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ConversationDivider: View {
+    let createdAt: String
+
+    @Environment(\.feedDeskAppearance) private var appearance
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        HStack(spacing: 10) {
+            line
+            if let day = FeedDeskFormatting.day(createdAt, locale: locale) {
+                Text(day)
+                    .font(appearance.font(.caption))
+                    .foregroundColor(appearance.mutedText)
+                    .fixedSize()
+                line
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var line: some View {
+        VStack { FeedDeskDivider() }
     }
 }
 

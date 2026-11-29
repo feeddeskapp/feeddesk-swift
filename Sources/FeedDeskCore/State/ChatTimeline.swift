@@ -99,6 +99,15 @@ package struct ChatTimeline: Sendable, Equatable {
         messages.last(where: { $0.sender == .endUser && $0.readAt != nil }).map(\.id)
     }
 
+    package var conversationStartIds: Set<String> {
+        var ids = Set<String>()
+        for (previous, current) in zip(messages, messages.dropFirst())
+        where !previous.conversationId.isEmpty && !current.conversationId.isEmpty && current.conversationId != previous.conversationId {
+            ids.insert(current.id)
+        }
+        return ids
+    }
+
     package var lastMessageId: String? {
         messages.last?.id
     }

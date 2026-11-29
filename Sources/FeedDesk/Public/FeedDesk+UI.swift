@@ -22,8 +22,8 @@ extension FeedDesk {
     }
 
     @MainActor
-    public static func openChat(conversationId: String? = nil) {
-        FeedDeskPresenter.shared.present(destination: .conversation(conversationId))
+    public static func openChat() {
+        FeedDeskPresenter.shared.present(destination: .chat)
     }
 
     @MainActor

@@ -77,8 +77,13 @@ final class FeatureServiceTests: XCTestCase {
                 return .json(200, #"{"items":[{"id":"i1","kind":"chat_reply","title":"t","body":"b","deepLink":"feeddesk://chat/c1","payload":{"id":"c1"},"createdAt":"2026-11-25T04:43:27.035Z"}]}"#)
             case "/sdk/v1/chat/status":
                 return .json(200, #"{"enabled":true,"online":false,"businessHours":null}"#)
-            case "/sdk/v1/conversations/c1/messages":
-                return .json(200, #"{"items":[],"hasMore":false,"nextBefore":null}"#)
+            case "/sdk/v1/chat/messages" where request.method == "GET":
+                return .json(200, #"{"items":[{"id":"m1","conversationId":"c1","sender":"team","kind":"text","body":"Hi","createdAt":"2026-11-25T04:43:27.035Z","attachments":[]}],"hasMore":true,"nextBefore":"m1","unread":3}"#)
+            case "/sdk/v1/chat/messages":
+                let body = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any]
+                XCTAssertEqual(body?["body"] as? String, "Selam")
+                XCTAssertNil(body?["attachmentIds"])
+                return .json(201, #"{"id":"m2","conversationId":"c2","sender":"end_user","kind":"text","body":"Selam","createdAt":"2026-11-25T04:44:27.035Z","attachments":[]}"#)
             default:
                 return .json(200, #"{"ok":true}"#)
             }
@@ -90,14 +95,19 @@ final class FeatureServiceTests: XCTestCase {
         try await engine.inbox.markSeen(ids: [])
         let status = try await engine.chat.status()
         XCTAssertEqual(status, ChatStatus(enabled: true, online: false))
-        _ = try await engine.chat.messages(conversationId: "c1", before: "m9", limit: 30)
-        try await engine.chat.markRead(conversationId: "c1")
+        let page = try await engine.chat.messages(before: "m9", limit: 30)
+        XCTAssertEqual(page.unread, 3)
+        XCTAssertEqual(page.items.map(\.conversationId), ["c1"])
+        let sent = try await engine.chat.send(body: "Selam", attachmentIds: [], context: nil)
+        XCTAssertEqual(sent.conversationId, "c2")
+        try await engine.chat.markRead()
         XCTAssertEqual(paths.value, [
             "GET /sdk/v1/inbox",
             "POST /sdk/v1/inbox/seen",
             "GET /sdk/v1/chat/status",
-            "GET /sdk/v1/conversations/c1/messages",
-            "POST /sdk/v1/conversations/c1/read"
+            "GET /sdk/v1/chat/messages",
+            "POST /sdk/v1/chat/messages",
+            "POST /sdk/v1/chat/read"
         ])
     }
 }

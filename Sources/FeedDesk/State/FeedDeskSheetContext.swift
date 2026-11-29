@@ -53,19 +53,18 @@ final class FeedDeskSheetContext {
         NewRequestModel(engine: engine, device: device, screen: screen)
     }
 
-    func makeThread(conversationId: String?) -> ChatThreadModel {
+    private(set) lazy var chatThread: ChatThreadModel = {
         let engine = self.engine
         let device = self.device
         let screen = self.screen
         let inbox = hubs.inbox
         return ChatThreadModel(
-            conversationId: conversationId,
             hub: hubs.chat,
             service: engine.chat,
             screenshot: screenshot,
-            contextProvider: { engine.conversationContext(device: device, screen: screen) },
-            onRead: { [weak inbox] id in inbox?.markSeen(conversationId: id) }
+            contextProvider: { engine.chatContext(device: device, screen: screen) },
+            onRead: { [weak inbox] in inbox?.markChatSeen() }
         )
-    }
+    }()
 }
 #endif

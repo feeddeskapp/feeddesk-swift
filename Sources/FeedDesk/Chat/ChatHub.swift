@@ -4,10 +4,8 @@ import SwiftUI
 
 @MainActor
 protocol ChatThreadReceiving: AnyObject {
-    var conversationId: String? { get }
     func receive(_ message: ChatMessage)
     func applyRead(upTo readAt: String)
-    func applyStatus(_ status: String)
     func resync()
 }
 
@@ -15,16 +13,15 @@ protocol ChatThreadReceiving: AnyObject {
 final class ChatHub: ObservableObject {
     static let typingDuration: UInt64 = 4_000_000_000
 
-    @Published private(set) var conversations: [ConversationSummary] = []
+    @Published private(set) var unread = 0
     @Published private(set) var status: ChatStatus?
-    @Published private(set) var typing: [String: String] = [:]
+    @Published private(set) var typingName: String?
     @Published private(set) var isConnected = false
-    @Published private(set) var hasLoadedConversations = false
 
-    var onTeamMessage: ((String) -> Void)?
+    var onTeamMessage: (() -> Void)?
 
     private let engine: FeedDeskEngine
-    private var typingTasks: [String: Task<Void, Never>] = [:]
+    private var typingTask: Task<Void, Never>?
     private weak var activeThread: ChatThreadReceiving?
     private var wantsRealtime = false
     private var isInForeground = true
@@ -42,40 +39,30 @@ final class ChatHub: ObservableObject {
         }
     }
 
-    var unreadTotal: Int {
-        conversations.reduce(0) { $0 + max(0, $1.unread) }
-    }
-
-    func conversation(id: String) -> ConversationSummary? {
-        conversations.first(where: { $0.id == id })
-    }
+    var isThreadActive: Bool { activeThread != nil }
 
     func refresh() async {
         let chat = engine.chat
         async let statusResult = try? chat.status()
-        async let listResult = try? chat.conversations()
+        async let pageResult = try? chat.messages(before: nil, limit: 1)
         if let value = await statusResult {
             status = value
         }
-        if let list = await listResult {
-            conversations = Self.sorted(list)
-            hasLoadedConversations = true
-            if !list.isEmpty {
+        if let page = await pageResult {
+            apply(unread: page.unread)
+            if !page.items.isEmpty {
                 requestRealtime()
             }
         }
     }
 
     func clear() {
-        conversations = []
-        typing = [:]
-        hasLoadedConversations = false
+        unread = 0
+        clearTyping()
     }
 
-    func refreshStatus() async {
-        if let value = try? await engine.chat.status() {
-            status = value
-        }
+    func apply(unread value: Int) {
+        unread = isThreadActive ? 0 : max(0, value)
     }
 
     func requestRealtime() {
@@ -118,38 +105,15 @@ final class ChatHub: ObservableObject {
         }
     }
 
-    func sendTyping(conversationId: String) {
+    func sendTyping() {
         let realtime = engine.realtime
-        Task { await realtime.sendTyping(conversationId: conversationId) }
+        Task { await realtime.sendTyping() }
     }
 
-    func markRead(conversationId: String) {
-        updateConversation(id: conversationId) { $0.unread = 0 }
+    func markRead() {
+        unread = 0
         let chat = engine.chat
-        Task { try? await chat.markRead(conversationId: conversationId) }
-    }
-
-    func didStart(conversation: ConversationReference, message: ChatMessage) {
-        let summary = ConversationSummary(
-            id: conversation.id,
-            status: conversation.status ?? "open",
-            subject: conversation.subject,
-            lastMessageAt: message.createdAt,
-            lastMessagePreview: message.body,
-            unread: 0,
-            createdAt: message.createdAt
-        )
-        conversations.removeAll { $0.id == summary.id }
-        conversations.insert(summary, at: 0)
-        requestRealtime()
-    }
-
-    func didSend(_ message: ChatMessage) {
-        updateConversation(id: message.conversationId) { summary in
-            summary.lastMessageAt = message.createdAt
-            summary.lastMessagePreview = message.body ?? summary.lastMessagePreview
-            summary.status = "open"
-        }
+        Task { try? await chat.markRead() }
     }
 
     private func handle(_ event: ChatRealtimeEvent) {
@@ -164,79 +128,43 @@ final class ChatHub: ObservableObject {
             if let teamOnline {
                 status = ChatStatus(enabled: status?.enabled ?? true, online: teamOnline)
             }
-        case .message(let conversationId, let message):
-            receive(message, in: conversationId)
-        case .conversation(let id, let status, let unread):
-            guard conversation(id: id) != nil else {
+        case .message(_, let message):
+            receive(message)
+        case .conversation(_, _, let unread):
+            if unread != nil, !isThreadActive {
                 Task { await refresh() }
-                return
             }
-            let isActive = activeThread?.conversationId == id
-            updateConversation(id: id) { summary in
-                if let status { summary.status = status }
-                if let unread { summary.unread = isActive ? 0 : unread }
-            }
-            if let status, isActive {
-                activeThread?.applyStatus(status)
-            }
-        case .typing(let conversationId, let name):
-            showTyping(conversationId: conversationId, name: name ?? "")
-        case .read(let conversationId, let readAt):
-            if activeThread?.conversationId == conversationId {
-                activeThread?.applyRead(upTo: readAt)
-            }
+        case .typing(_, let name):
+            showTyping(name: name ?? "")
+        case .read(_, let readAt):
+            activeThread?.applyRead(upTo: readAt)
         }
     }
 
-    private func receive(_ message: ChatMessage, in conversationId: String) {
-        let isActive = activeThread?.conversationId == conversationId
-        if isActive {
-            activeThread?.receive(message)
-        }
+    private func receive(_ message: ChatMessage) {
+        activeThread?.receive(message)
         if message.sender != .endUser {
-            clearTyping(conversationId: conversationId)
+            clearTyping()
         }
-        guard conversation(id: conversationId) != nil else {
-            Task { await refresh() }
-            if message.sender == .team, !isActive { onTeamMessage?(conversationId) }
-            return
-        }
-        updateConversation(id: conversationId) { summary in
-            summary.lastMessageAt = message.createdAt
-            summary.lastMessagePreview = message.body ?? summary.lastMessagePreview
-            if message.sender == .team, !isActive {
-                summary.unread += 1
-            }
-        }
-        if message.sender == .team, !isActive {
-            onTeamMessage?(conversationId)
-        }
+        guard message.sender == .team, !isThreadActive else { return }
+        unread += 1
+        onTeamMessage?()
     }
 
-    private func showTyping(conversationId: String, name: String) {
-        typing[conversationId] = name
-        typingTasks[conversationId]?.cancel()
-        typingTasks[conversationId] = Task { [weak self] in
+    private func showTyping(name: String) {
+        typingName = name
+        typingTask?.cancel()
+        typingTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: Self.typingDuration)
             guard !Task.isCancelled else { return }
-            self?.clearTyping(conversationId: conversationId)
+            self?.clearTyping()
         }
     }
 
-    private func clearTyping(conversationId: String) {
-        typingTasks[conversationId]?.cancel()
-        typingTasks[conversationId] = nil
-        typing[conversationId] = nil
-    }
-
-    private func updateConversation(id: String, _ change: (inout ConversationSummary) -> Void) {
-        guard let index = conversations.firstIndex(where: { $0.id == id }) else { return }
-        change(&conversations[index])
-        conversations = Self.sorted(conversations)
-    }
-
-    private static func sorted(_ list: [ConversationSummary]) -> [ConversationSummary] {
-        list.sorted { ($0.lastMessageAt ?? $0.createdAt ?? "") > ($1.lastMessageAt ?? $1.createdAt ?? "") }
+    private func clearTyping() {
+        typingTask?.cancel()
+        typingTask = nil
+        typingName = nil
     }
 }
 #endif

@@ -2,10 +2,10 @@ import XCTest
 @testable import FeedDeskCore
 
 final class ChatTimelineTests: XCTestCase {
-    private func message(_ id: String, _ sender: ChatSender, _ second: Int, body: String? = nil, readAt: String? = nil) -> ChatMessage {
+    private func message(_ id: String, _ sender: ChatSender, _ second: Int, body: String? = nil, readAt: String? = nil, conversationId: String = "c1") -> ChatMessage {
         ChatMessage(
             id: id,
-            conversationId: "c1",
+            conversationId: conversationId,
             sender: sender,
             body: body ?? id,
             createdAt: String(format: "2026-11-25T10:00:%02d.000Z", second),
@@ -81,6 +81,25 @@ final class ChatTimelineTests: XCTestCase {
         XCTAssertNil(timeline.messages.first(where: { $0.id == "b" })?.readAt)
         XCTAssertNil(timeline.messages.first(where: { $0.id == "d" })?.readAt)
         XCTAssertEqual(timeline.lastReadOwnMessageId, "c")
+    }
+
+    func testConversationStartsMarkMessagesWhereConversationChanges() {
+        var timeline = ChatTimeline()
+        timeline.merge([
+            message("a", .endUser, 1),
+            message("b", .team, 2),
+            message("c", .endUser, 3, conversationId: "c2"),
+            message("d", .team, 4, conversationId: "c2"),
+            message("e", .endUser, 5, conversationId: "c3")
+        ])
+        XCTAssertEqual(timeline.conversationStartIds, ["c", "e"])
+    }
+
+    func testMessagePageDecodesUnreadAndDefaults() throws {
+        let page = try JSONDecoder().decode(MessagePage.self, from: Data(#"{"items":[],"hasMore":false,"nextBefore":null,"unread":4}"#.utf8))
+        XCTAssertEqual(page.unread, 4)
+        let legacy = try JSONDecoder().decode(MessagePage.self, from: Data(#"{"items":[],"hasMore":false}"#.utf8))
+        XCTAssertEqual(legacy.unread, 0)
     }
 
     func testSystemConvertedEvent() {

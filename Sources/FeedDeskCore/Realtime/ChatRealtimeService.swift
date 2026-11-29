@@ -10,7 +10,7 @@ extension SessionManager: SessionTokenProviding {}
 package protocol ChatRealtime: Sendable {
     func start() async
     func stop() async
-    func sendTyping(conversationId: String) async
+    func sendTyping() async
     @discardableResult
     func observe(_ handler: @escaping @Sendable (ChatRealtimeEvent) -> Void) -> UUID
     func removeObserver(_ id: UUID)
@@ -23,7 +23,7 @@ package final class ChatRealtimeService: ChatRealtime {
     private struct State {
         var observers: [UUID: @Sendable (ChatRealtimeEvent) -> Void] = [:]
         var lastToken: String?
-        var lastTypingSent: [String: Date] = [:]
+        var lastTypingSent: Date?
     }
 
     private let state = Locked(State())
@@ -66,17 +66,17 @@ package final class ChatRealtimeService: ChatRealtime {
         get async { await client.isConnected }
     }
 
-    package func sendTyping(conversationId: String) async {
+    package func sendTyping() async {
         let current = now()
         let shouldSend = state.withLock { state -> Bool in
-            if let last = state.lastTypingSent[conversationId], current.timeIntervalSince(last) < Self.typingInterval {
+            if let last = state.lastTypingSent, current.timeIntervalSince(last) < Self.typingInterval {
                 return false
             }
-            state.lastTypingSent[conversationId] = current
+            state.lastTypingSent = current
             return true
         }
         guard shouldSend else { return }
-        try? await client.emit("typing", TypingRequest(conversationId: conversationId))
+        try? await client.emit("typing", EmptyBody())
     }
 
     @discardableResult

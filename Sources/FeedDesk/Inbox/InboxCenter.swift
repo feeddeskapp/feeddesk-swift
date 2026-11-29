@@ -56,8 +56,8 @@ final class InboxCenter: ObservableObject {
         markSeen(ids: items.filter { $0.link == link }.map(\.id))
     }
 
-    func markSeen(conversationId: String) {
-        markSeen(matching: FeedDeskDeepLink(type: "chat", id: conversationId))
+    func markChatSeen() {
+        markSeen(ids: items.filter { $0.isChatReply || $0.link?.destination == .chat }.map(\.id))
     }
 }
 #endif

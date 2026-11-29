@@ -67,11 +67,11 @@ final class SocketPacketTests: XCTestCase {
     }
 
     func testEventRoundTrip() throws {
-        let packet = try SocketIOPacket.event(namespace: "/sdk", name: "typing", data: TypingRequest(conversationId: "c-9"))
-        XCTAssertEqual(packet.engineEncoded, #"42/sdk,["typing",{"conversationId":"c-9"}]"#)
+        let packet = try SocketIOPacket.event(namespace: "/sdk", name: "typing", data: EmptyBody())
+        XCTAssertEqual(packet.engineEncoded, #"42/sdk,["typing",{}]"#)
         let decoded = try XCTUnwrap(SocketIOPacket.decode(packet.encoded))
         XCTAssertEqual(decoded, packet)
-        XCTAssertEqual(try decoded.eventData(TypingRequest.self), TypingRequest(conversationId: "c-9"))
+        XCTAssertEqual(try decoded.eventData(EmptyBody.self), EmptyBody())
     }
 
     func testDecodesChatMessageEvent() throws {

@@ -17,7 +17,7 @@ final class NotificationPayloadTests: XCTestCase {
         XCTAssertEqual(payload.id, "conv-1")
         XCTAssertEqual(payload.messageId, "inapp-9")
         XCTAssertEqual(payload.deepLink, FeedDeskDeepLink(type: "chat", id: "conv-1"))
-        XCTAssertEqual(payload.destination, .conversation("conv-1"))
+        XCTAssertEqual(payload.destination, .chat)
     }
 
     func testParsesJSONStringPayload() throws {
@@ -53,7 +53,8 @@ final class NotificationPayloadTests: XCTestCase {
     }
 
     func testDestinations() {
-        XCTAssertEqual(FeedDeskDeepLink(type: "chat", id: nil).destination, .conversation(nil))
+        XCTAssertEqual(FeedDeskDeepLink(type: "chat", id: nil).destination, .chat)
+        XCTAssertEqual(FeedDeskDeepLink(type: "chat", id: "c1").destination, .chat)
         XCTAssertEqual(FeedDeskDeepLink(type: "changelog", id: "c1").destination, .tab(.changelog))
         XCTAssertEqual(FeedDeskDeepLink(type: "feedback", id: nil).destination, .tab(.feedback))
         XCTAssertEqual(FeedDeskDeepLink(type: "board", id: "b1").destination, .boardItem("b1"))

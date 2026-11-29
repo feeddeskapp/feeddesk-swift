@@ -45,10 +45,10 @@ final class SocketIOClientTests: XCTestCase {
         let connected = await service.isConnected
         XCTAssertTrue(connected)
 
-        await service.sendTyping(conversationId: "c1")
-        await service.sendTyping(conversationId: "c1")
+        await service.sendTyping()
+        await service.sendTyping()
         let typingPackets = channel.sent.filter { $0.hasPrefix(#"42/sdk,["typing""#) }
-        XCTAssertEqual(typingPackets, [#"42/sdk,["typing",{"conversationId":"c1"}]"#])
+        XCTAssertEqual(typingPackets, [#"42/sdk,["typing",{}]"#])
 
         await service.stop()
         XCTAssertTrue(channel.isClosed)
