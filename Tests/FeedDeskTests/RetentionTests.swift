@@ -115,6 +115,29 @@ final class RetentionTests: XCTestCase {
         XCTAssertNil(FeedDeskOffer(payload: nil))
     }
 
+    func testOfferPurchaseModeParsing() throws {
+        XCTAssertEqual(offer.purchaseMode, .paywall)
+        XCTAssertNil(offer.packageId)
+
+        let direct: FeedDeskValue = ["offeringId": "credits", "impressionId": "imp-2", "purchaseMode": "direct", "packageId": "song_credit"]
+        let parsed = try XCTUnwrap(FeedDeskOffer(payload: direct))
+        XCTAssertEqual(parsed.purchaseMode, .direct)
+        XCTAssertEqual(parsed.packageId, "song_credit")
+
+        let unknown = try XCTUnwrap(FeedDeskOffer(payload: ["offeringId": "x", "impressionId": "i", "purchaseMode": "magic", "packageId": .null]))
+        XCTAssertEqual(unknown.purchaseMode, .paywall)
+        XCTAssertNil(unknown.packageId)
+
+        let json = #"{"next":"offer","offer":{"offerId":"o1","offeringId":"credits","title":"t","message":"m","impressionId":"imp-3","purchaseMode":"direct","packageId":null}}"#
+        let answer = try decodeAnswer(json)
+        XCTAssertEqual(answer.offer?.purchaseMode, .direct)
+        XCTAssertNil(answer.offer?.packageId)
+
+        let legacy = try decodeAnswer(#"{"next":"offer","offer":{"offeringId":"winback","impressionId":"imp-4","purchaseMode":"later"}}"#)
+        XCTAssertEqual(legacy.offer?.purchaseMode, .paywall)
+        XCTAssertEqual(legacy.offer?.offerId, "")
+    }
+
     func testMyFeedbackDecoding() async throws {
         route { request in
             if request.path == "/sdk/v1/feedback" {

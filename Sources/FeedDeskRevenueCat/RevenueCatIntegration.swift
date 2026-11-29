@@ -11,6 +11,35 @@ public struct PurchasesOfferingFetcher: OfferingFetching {
     }
 }
 
+@MainActor
+public final class PurchasesPackagePurchaser: PackagePurchasing {
+    public init() {}
+
+    public func packages(in offering: Offering) -> [Package] {
+        offering.availablePackages
+    }
+
+    public func identifier(of package: Package) -> String {
+        package.identifier
+    }
+
+    public func localizedPrice(of package: Package) -> String? {
+        package.storeProduct.localizedPriceString
+    }
+
+    public func purchase(_ package: Package) async -> FeedDeskOfferOutcome {
+        guard Purchases.isConfigured else { return .unavailable }
+        do {
+            let result = try await Purchases.shared.purchase(package: package)
+            return result.userCancelled ? .cancelled : .purchased
+        } catch let error as ErrorCode where error == .purchaseCancelledError {
+            return .cancelled
+        } catch {
+            return .unavailable
+        }
+    }
+}
+
 public struct PurchasesIdentity: RevenueCatIdentityProviding {
     public init() {}
 
@@ -95,7 +124,12 @@ private final class PaywallHostingController: UIHostingController<AnyView> {
 extension FeedDeskRevenueCat {
     @MainActor
     public static func install() {
-        install(fetcher: PurchasesOfferingFetcher(), presenter: RevenueCatPaywallPresenter(), identity: PurchasesIdentity())
+        install(
+            fetcher: PurchasesOfferingFetcher(),
+            presenter: RevenueCatPaywallPresenter(),
+            purchaser: PurchasesPackagePurchaser(),
+            identity: PurchasesIdentity()
+        )
     }
 }
 #endif

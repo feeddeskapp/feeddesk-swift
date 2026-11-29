@@ -1,20 +1,58 @@
 import Foundation
 
+public enum FeedDeskOfferPurchaseMode: String, Codable, Sendable, Equatable {
+    case paywall
+    case direct
+
+    package init(serverValue: String?) {
+        self = serverValue.flatMap(FeedDeskOfferPurchaseMode.init(rawValue:)) ?? .paywall
+    }
+}
+
 public struct FeedDeskOffer: Codable, Sendable, Equatable, Identifiable {
     public var offerId: String
     public var offeringId: String
     public var title: String
     public var message: String
     public var impressionId: String
+    public var purchaseMode: FeedDeskOfferPurchaseMode
+    public var packageId: String?
 
     public var id: String { impressionId }
 
-    public init(offerId: String, offeringId: String, title: String, message: String, impressionId: String) {
+    public init(
+        offerId: String,
+        offeringId: String,
+        title: String,
+        message: String,
+        impressionId: String,
+        purchaseMode: FeedDeskOfferPurchaseMode = .paywall,
+        packageId: String? = nil
+    ) {
         self.offerId = offerId
         self.offeringId = offeringId
         self.title = title
         self.message = message
         self.impressionId = impressionId
+        self.purchaseMode = purchaseMode
+        self.packageId = packageId
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case offerId, offeringId, title, message, impressionId, purchaseMode, packageId
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            offerId: try container.decodeIfPresent(String.self, forKey: .offerId) ?? "",
+            offeringId: try container.decode(String.self, forKey: .offeringId),
+            title: try container.decodeIfPresent(String.self, forKey: .title) ?? "",
+            message: try container.decodeIfPresent(String.self, forKey: .message) ?? "",
+            impressionId: try container.decode(String.self, forKey: .impressionId),
+            purchaseMode: FeedDeskOfferPurchaseMode(serverValue: try? container.decodeIfPresent(String.self, forKey: .purchaseMode)),
+            packageId: (try? container.decodeIfPresent(String.self, forKey: .packageId)).flatMap { $0?.isEmpty == false ? $0 : nil }
+        )
     }
 
     package init?(payload: FeedDeskValue?) {
@@ -26,7 +64,16 @@ public struct FeedDeskOffer: Codable, Sendable, Equatable, Identifiable {
             if case .string(let value)? = object[key] { return value }
             return ""
         }
-        self.init(offerId: text("offerId"), offeringId: offeringId, title: text("title"), message: text("message"), impressionId: impressionId)
+        let packageId = text("packageId")
+        self.init(
+            offerId: text("offerId"),
+            offeringId: offeringId,
+            title: text("title"),
+            message: text("message"),
+            impressionId: impressionId,
+            purchaseMode: FeedDeskOfferPurchaseMode(serverValue: text("purchaseMode")),
+            packageId: packageId.isEmpty ? nil : packageId
+        )
     }
 }
 

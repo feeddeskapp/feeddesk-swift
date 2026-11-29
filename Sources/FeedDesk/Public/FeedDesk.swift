@@ -23,6 +23,11 @@ public struct FeedDeskOptions: Sendable {
 @MainActor
 public protocol FeedDeskOfferHandling: AnyObject {
     func handle(_ offer: FeedDeskOffer) async -> FeedDeskOfferOutcome
+    func price(for offer: FeedDeskOffer) async -> String?
+}
+
+extension FeedDeskOfferHandling {
+    public func price(for offer: FeedDeskOffer) async -> String? { nil }
 }
 
 public enum FeedDesk {
@@ -42,6 +47,9 @@ public enum FeedDesk {
 
     @MainActor
     public static weak var offerHandler: FeedDeskOfferHandling?
+
+    @MainActor
+    public static var onOfferResult: (@MainActor (FeedDeskOffer, FeedDeskOfferOutcome) -> Void)?
 
     public static var revenueCatAppUserIdProvider: (@Sendable () -> String?)? {
         get { revenueCatProviderStorage.value }

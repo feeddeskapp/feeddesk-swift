@@ -1,4 +1,4 @@
-#if canImport(UIKit)
+#if canImport(SwiftUI)
 import FeedDeskCore
 import SwiftUI
 
@@ -11,15 +11,18 @@ final class OfferCoordinator: ObservableObject {
     private let tracker: OfferTracker
     private let handler: () -> FeedDeskOfferHandling?
     private let callback: () -> (@MainActor @Sendable (String) -> Void)?
+    private let result: () -> (@MainActor (FeedDeskOffer, FeedDeskOfferOutcome) -> Void)?
 
     init(
         tracker: OfferTracker,
         handler: @escaping () -> FeedDeskOfferHandling? = { FeedDesk.offerHandler },
-        callback: @escaping () -> (@MainActor @Sendable (String) -> Void)? = { FeedDesk.runtime?.options.onOfferTapped }
+        callback: @escaping () -> (@MainActor @Sendable (String) -> Void)? = { FeedDesk.runtime?.options.onOfferTapped },
+        result: @escaping () -> (@MainActor (FeedDeskOffer, FeedDeskOfferOutcome) -> Void)? = { FeedDesk.onOfferResult }
     ) {
         self.tracker = tracker
         self.handler = handler
         self.callback = callback
+        self.result = result
     }
 
     func isVisible(_ offer: FeedDeskOffer) -> Bool {
@@ -37,11 +40,28 @@ final class OfferCoordinator: ObservableObject {
         Task { await tracker.record(.dismissed, for: offer) }
     }
 
+    func price(for offer: FeedDeskOffer) async -> String? {
+        guard offer.purchaseMode == .direct, let handler = handler() else { return nil }
+        return await handler.price(for: offer)
+    }
+
+    func buttonTitle(for offer: FeedDeskOffer, price: String?, localizer t: Localizer) -> String {
+        guard offer.purchaseMode == .direct else { return t("offer.cta") }
+        guard let price, !price.isEmpty else { return t("offer.buy") }
+        return t("offer.buyPrice", ["price": price])
+    }
+
     @discardableResult
     func tap(_ offer: FeedDeskOffer) async -> FeedDeskOfferOutcome {
         guard busyOfferId == nil else { return .cancelled }
         unavailableOfferId = nil
         await tracker.record(.tapped, for: offer)
+        let outcome = await resolve(offer)
+        result()?(offer, outcome)
+        return outcome
+    }
+
+    private func resolve(_ offer: FeedDeskOffer) async -> FeedDeskOfferOutcome {
         if let handler = handler() {
             busyOfferId = offer.impressionId
             let outcome = await handler.handle(offer)
@@ -64,12 +84,19 @@ final class OfferCoordinator: ObservableObject {
         return .unavailable
     }
 }
+#endif
+
+#if canImport(UIKit)
+import FeedDeskCore
+import SwiftUI
 
 struct OfferCardView: View {
     let offer: FeedDeskOffer
     @ObservedObject var coordinator: OfferCoordinator
     var onDismiss: (() -> Void)?
     var onPurchased: (() -> Void)?
+
+    @State private var price: String?
 
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.feedDeskAppearance) private var appearance
@@ -100,7 +127,7 @@ struct OfferCardView: View {
                     .font(appearance.font(.footnote))
                     .foregroundColor(.red)
             }
-            PrimaryButton(title: t("offer.cta"), isLoading: coordinator.busyOfferId == offer.impressionId) {
+            PrimaryButton(title: coordinator.buttonTitle(for: offer, price: price, localizer: t), isLoading: coordinator.busyOfferId == offer.impressionId) {
                 Task {
                     if await coordinator.tap(offer) == .purchased {
                         onPurchased?()
@@ -126,6 +153,7 @@ struct OfferCardView: View {
         )
         .accessibilityElement(children: .contain)
         .onAppear { coordinator.shown(offer) }
+        .task(id: offer.impressionId) { price = await coordinator.price(for: offer) }
     }
 }
 #endif

@@ -117,7 +117,9 @@ public struct FeedDeskNotificationPayload: Sendable, Equatable {
             offeringId: offeringId,
             title: string(fields["title"]) ?? "",
             message: string(fields["message"]) ?? "",
-            impressionId: impressionId
+            impressionId: impressionId,
+            purchaseMode: FeedDeskOfferPurchaseMode(serverValue: string(fields["purchaseMode"])),
+            packageId: string(fields["packageId"])
         )
     }
 

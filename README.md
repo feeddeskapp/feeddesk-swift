@@ -128,7 +128,20 @@ FeedDesk.configure(key: "pk_live_...")
 FeedDeskRevenueCat.install()
 ```
 
-The add-on finds the offering with `Purchases.shared.offerings()`, shows `PaywallView(offering:)`, reports the purchase as `purchased`, and during `identify` fills the `revenueCatAppUserId` field with `Purchases.shared.appUserID`. In tests, or for a different paywall, you can provide your own adapters with `FeedDeskRevenueCat.install(fetcher:presenter:identity:)`.
+The add-on finds the offering with `Purchases.shared.offerings()`, shows `PaywallView(offering:)`, reports the purchase as `purchased`, and during `identify` fills the `revenueCatAppUserId` field with `Purchases.shared.appUserID`. In tests, or for a different paywall, you can provide your own adapters with `FeedDeskRevenueCat.install(fetcher:presenter:identity:)`, or `install(fetcher:presenter:purchaser:identity:)` with a `PackagePurchasing` adapter for direct purchases.
+
+Every `FeedDeskOffer` has `purchaseMode` (`.paywall` or `.direct`; older servers always give `.paywall`) and `packageId` (the RevenueCat package identifier, or `nil`). For a `.direct` offer the add-on skips the paywall: it takes the package with `packageId` from the offering (or the first package when it is missing), opens the App Store purchase sheet right away with `Purchases.shared.purchase(package:)`, and the card button shows the store's localized price. A custom `FeedDeskOfferHandling` can read these fields in `handle(_:)` and may implement `price(for:) async -> String?` to show a price on the button; the default returns `nil` and the button says "Buy". `onOfferTapped` still receives only the `offeringId`.
+
+`FeedDesk.onOfferResult` is called on the main actor once per offer tap (chat card, survey offer, or the offer sheet opened from a push or the inbox) with the offer and its outcome: `.purchased`, `.cancelled`, or `.unavailable` (also when no offer handler is installed). Because the add-on runs the purchase itself, your own paywall callbacks do not run for these purchases, so grant anything the purchase unlocks here:
+
+```swift
+FeedDesk.onOfferResult = { offer, outcome in
+    guard outcome == .purchased, offer.packageId == "song_credit" else { return }
+    CreditStore.shared.add(10)
+}
+```
+
+This callback is a fast path for the UI. The RevenueCat `CustomerInfo` listener (`Purchases.shared.customerInfoStream` or `PurchasesDelegate`) or a RevenueCat webhook to your backend is still the reliable source for entitlements and consumables, for example when the app is killed during the purchase.
 
 ### Appearance
 
