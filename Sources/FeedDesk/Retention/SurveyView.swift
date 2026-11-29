@@ -19,7 +19,7 @@ struct SurveyView: View {
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(appearance.background.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -57,9 +57,9 @@ struct SurveyView: View {
                 PrimaryButton(title: t("survey.technical.report"), isLoading: false, action: onReportBug)
                 Button(action: onOpenChat) {
                     Label(t("survey.technical.chat"), systemImage: "bubble.left.and.bubble.right")
-                        .font(.headline)
+                        .font(appearance.font(.headline))
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(appearance.primary, lineWidth: 1.5))
+                        .background(RoundedRectangle(cornerRadius: appearance.radius(14), style: .continuous).stroke(appearance.primary, lineWidth: 1.5))
                 }
                 .foregroundColor(appearance.primary)
             }
@@ -80,13 +80,14 @@ struct SurveyView: View {
     private func header(title: String, subtitle: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.title2.weight(.bold))
+                .font(appearance.font(.title2).weight(.bold))
+                .feedDeskTextColor()
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .font(appearance.font(.subheadline))
+                    .foregroundColor(appearance.mutedText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -109,7 +110,7 @@ struct SurveyView: View {
                         .accessibilityLabel(t("survey.other.placeholder"))
                     if model.text.isEmpty {
                         Text(t("survey.other.placeholder"))
-                            .foregroundColor(Color(.placeholderText))
+                            .foregroundColor(appearance.mutedText(or: Color(.placeholderText)))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 8)
                             .allowsHitTesting(false)
@@ -120,7 +121,7 @@ struct SurveyView: View {
             }
             if model.answerFailed {
                 Text(t("error.generic"))
-                    .font(.footnote)
+                    .font(appearance.font(.footnote))
                     .foregroundColor(.red)
             }
             PrimaryButton(title: model.phase == .submitting ? t("action.sending") : t("action.send"), isLoading: model.phase == .submitting) {
@@ -140,7 +141,7 @@ struct SurveyView: View {
                     .accessibilityLabel(t("survey.missing.title"))
                 if model.featureText.isEmpty {
                     Text(t("survey.missing.placeholder"))
-                        .foregroundColor(Color(.placeholderText))
+                        .foregroundColor(appearance.mutedText(or: Color(.placeholderText)))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 8)
                         .allowsHitTesting(false)
@@ -150,15 +151,15 @@ struct SurveyView: View {
             .modifier(FieldBackground())
             if model.featureFailed {
                 Text(t("error.generic"))
-                    .font(.footnote)
+                    .font(appearance.font(.footnote))
                     .foregroundColor(.red)
             }
             PrimaryButton(title: model.isSendingFeature ? t("action.sending") : t("action.send"), isLoading: model.isSendingFeature) {
                 Task { await model.sendFeature() }
             }
             Button(t("action.close"), action: model.finish)
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(.secondary)
+                .font(appearance.font(.subheadline).weight(.semibold))
+                .foregroundColor(appearance.mutedText)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
     }
@@ -175,21 +176,21 @@ private struct ReasonRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                    .font(.title3)
-                    .foregroundColor(isSelected ? appearance.primary : .secondary)
+                    .font(appearance.font(.title3))
+                    .foregroundColor(isSelected ? appearance.primary : appearance.mutedText)
                     .accessibilityHidden(true)
                 Text(title)
-                    .font(.body)
-                    .foregroundColor(.primary)
+                    .font(appearance.font(.body))
+                    .foregroundColor(appearance.text)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+            .background(RoundedRectangle(cornerRadius: appearance.radius(14), style: .continuous).fill(appearance.surface))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: appearance.radius(14), style: .continuous)
                     .stroke(isSelected ? appearance.primary : Color.clear, lineWidth: 1.5)
             )
         }

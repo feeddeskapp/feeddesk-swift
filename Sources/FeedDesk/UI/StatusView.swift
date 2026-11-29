@@ -26,20 +26,21 @@ struct StatusView: View {
                     .padding(.top, 48)
                 if let title {
                     Text(title)
-                        .font(.title2.weight(.bold))
+                        .font(appearance.font(.title2).weight(.bold))
+                        .foregroundColor(appearance.text)
                         .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                 }
                 Text(message)
-                    .font(.body)
-                    .foregroundColor(.secondary)
+                    .font(appearance.font(.body))
+                    .foregroundColor(appearance.mutedText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 PrimaryButton(title: primary.title, isLoading: false, action: primary.perform)
                     .padding(.top, 12)
                 if let secondary {
                     Button(secondary.title, action: secondary.perform)
-                        .font(.body.weight(.semibold))
+                        .font(appearance.font(.body).weight(.semibold))
                         .frame(minHeight: 44)
                 }
             }

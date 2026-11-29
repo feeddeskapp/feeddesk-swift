@@ -130,6 +130,10 @@ FeedDeskRevenueCat.install()
 
 The add-on finds the offering with `Purchases.shared.offerings()`, shows `PaywallView(offering:)`, reports the purchase as `purchased`, and during `identify` fills the `revenueCatAppUserId` field with `Purchases.shared.appUserID`. In tests, or for a different paywall, you can provide your own adapters with `FeedDeskRevenueCat.install(fetcher:presenter:identity:)`.
 
+### Appearance
+
+Colors, corner radius and font come from the panel (Project settings → Widget appearance) or the MCP tool `update_widget_appearance`; the widget picks them up with the next configuration refresh, no app update needed. Light and dark palettes follow the system when the theme is `auto`. `brandColorHex` and `theme` set in code always win over the panel. The font is used only if it is registered in your app (bundle it and list it under `UIAppFonts`); otherwise the system font is used. Text keeps Dynamic Type scaling.
+
 ### Network logging (optional)
 
 ```swift

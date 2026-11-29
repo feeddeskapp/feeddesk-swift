@@ -7,17 +7,19 @@ struct HomeView: View {
     var onShowMine: (() -> Void)?
 
     @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(t("home.title"))
-                        .font(.title2.weight(.bold))
+                        .font(appearance.font(.title2).weight(.bold))
+                        .foregroundColor(appearance.text)
                         .accessibilityAddTraits(.isHeader)
                     Text(t("home.subtitle"))
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.subheadline))
+                        .foregroundColor(appearance.mutedText)
                 }
                 .padding(.bottom, 4)
 
@@ -29,20 +31,20 @@ struct HomeView: View {
                     Button(action: onShowMine) {
                         HStack(spacing: 12) {
                             Image(systemName: "tray.full")
-                                .foregroundColor(.secondary)
+                                .foregroundColor(appearance.mutedText)
                                 .accessibilityHidden(true)
                             Text(t("myFeedback.title"))
-                                .font(.body.weight(.semibold))
-                                .foregroundColor(.primary)
+                                .font(appearance.font(.body).weight(.semibold))
+                                .foregroundColor(appearance.text)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.forward")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundColor(.secondary)
+                                .font(appearance.font(.footnote).weight(.semibold))
+                                .foregroundColor(appearance.mutedText)
                                 .accessibilityHidden(true)
                         }
                         .padding(16)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+                        .background(RoundedRectangle(cornerRadius: appearance.radius(16), style: .continuous).fill(appearance.surface))
                     }
                     .buttonStyle(.plain)
                 }
@@ -66,31 +68,31 @@ private struct FeedbackTypeCard: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: type.symbolName)
-                    .font(.title3.weight(.semibold))
+                    .font(appearance.font(.title3).weight(.semibold))
                     .foregroundColor(appearance.accent)
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(appearance.accent.opacity(0.14)))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(t(type.titleKey))
-                        .font(.headline)
-                        .foregroundColor(.primary)
+                        .font(appearance.font(.headline))
+                        .foregroundColor(appearance.text)
                     Text(t("type.\(type.rawValue).description"))
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.subheadline))
+                        .foregroundColor(appearance.mutedText)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(.secondary)
+                    .font(appearance.font(.footnote).weight(.semibold))
+                    .foregroundColor(appearance.mutedText)
                     .accessibilityHidden(true)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: appearance.radius(16), style: .continuous).fill(appearance.surface))
+            .contentShape(RoundedRectangle(cornerRadius: appearance.radius(16), style: .continuous))
         }
         .buttonStyle(.plain)
     }

@@ -8,6 +8,7 @@ struct MyFeedbackListView: View {
 
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.locale) private var locale
+    @Environment(\.feedDeskAppearance) private var appearance
 
     init(service: MyFeedbackServicing, makeDetail: @escaping (String) -> RemoteResource<MyFeedbackDetail>) {
         _resource = StateObject(wrappedValue: RemoteResource { try await service.list() })
@@ -33,11 +34,13 @@ struct MyFeedbackListView: View {
                         NavigationLink(destination: MyFeedbackDetailView(resource: makeDetail(item.id))) {
                             MyFeedbackRow(item: item)
                         }
+                        .listRowBackground(appearance.rowSurface)
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .feedDeskListBackground()
         .refreshable { await resource.reload() }
         .task { await resource.loadIfNeeded() }
         .navigationTitle(t("myFeedback.title"))
@@ -50,37 +53,39 @@ private struct MyFeedbackRow: View {
 
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.locale) private var locale
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 if let type = item.type.flatMap(FeedbackType.init(rawValue:)) {
                     Image(systemName: type.symbolName)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(appearance.mutedText)
                         .accessibilityLabel(t(type.titleKey))
                 }
                 Text(item.title?.isEmpty == false ? item.title! : (item.preview ?? ""))
-                    .font(.headline)
+                    .font(appearance.font(.headline))
+                    .feedDeskTextColor()
                     .lineLimit(2)
             }
             if item.title?.isEmpty == false, let preview = item.preview, !preview.isEmpty {
                 Text(preview)
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .font(appearance.font(.subheadline))
+                    .foregroundColor(appearance.mutedText)
                     .lineLimit(2)
             }
             HStack(spacing: 8) {
                 StatusChip(text: t.status(item.status), color: FeedDeskFormatting.statusColor(item.status))
                 if let replies = item.replyCount, replies > 0 {
                     Label(t("myFeedback.replies", ["count": String(replies)]), systemImage: "bubble.left")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.caption))
+                        .foregroundColor(appearance.mutedText)
                 }
                 Spacer(minLength: 0)
                 if let date = FeedDeskFormatting.relative(item.createdAt, locale: locale) {
                     Text(date)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.caption))
+                        .foregroundColor(appearance.mutedText)
                 }
             }
         }
@@ -113,7 +118,8 @@ struct MyFeedbackDetailView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if let title = detail.title, !title.isEmpty {
                             Text(title)
-                                .font(.title3.weight(.bold))
+                                .font(appearance.font(.title3).weight(.bold))
+                                .feedDeskTextColor()
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityAddTraits(.isHeader)
                         }
@@ -124,20 +130,22 @@ struct MyFeedbackDetailView: View {
                             }
                             if let date = FeedDeskFormatting.day(detail.createdAt, locale: locale) {
                                 Text(date)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .font(appearance.font(.caption))
+                                    .foregroundColor(appearance.mutedText)
                             }
                         }
                     }
                     if let message = detail.message, !message.isEmpty {
                         Text(message)
-                            .font(.body)
+                            .font(appearance.font(.body))
+                            .feedDeskTextColor()
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     let replies = detail.comments.filter(\.fromTeam)
                     if !replies.isEmpty {
                         Text(t("board.teamReply"))
-                            .font(.headline)
+                            .font(appearance.font(.headline))
+                            .feedDeskTextColor()
                             .accessibilityAddTraits(.isHeader)
                         ForEach(replies) { reply in
                             TeamReplyView(reply: reply)
@@ -148,7 +156,7 @@ struct MyFeedbackDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .background(appearance.background.ignoresSafeArea())
         .navigationTitle(t("myFeedback.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await resource.loadIfNeeded() }

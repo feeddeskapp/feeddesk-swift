@@ -7,6 +7,7 @@ public enum FeedDeskDestination: Sendable, Equatable {
     case feedbackItem(String)
     case conversation(String?)
     case survey(String?)
+    case offer(String?)
 }
 
 public struct FeedDeskDeepLink: Sendable, Equatable {
@@ -44,6 +45,8 @@ public struct FeedDeskDeepLink: Sendable, Equatable {
             return id.map(FeedDeskDestination.boardItem) ?? .tab(.board)
         case "survey":
             return .survey(id)
+        case "offer":
+            return .offer(id)
         case "roadmap":
             return .tab(.roadmap)
         case "changelog":
@@ -61,12 +64,14 @@ public struct FeedDeskNotificationPayload: Sendable, Equatable {
     public let id: String?
     public let messageId: String?
     public let deepLink: FeedDeskDeepLink?
+    public let offer: FeedDeskOffer?
 
-    public init(type: String, id: String?, messageId: String?, deepLink: FeedDeskDeepLink?) {
+    public init(type: String, id: String?, messageId: String?, deepLink: FeedDeskDeepLink?, offer: FeedDeskOffer? = nil) {
         self.type = type
         self.id = id
         self.messageId = messageId
         self.deepLink = deepLink
+        self.offer = offer
     }
 
     public init?(userInfo: [AnyHashable: Any]) {
@@ -77,7 +82,8 @@ public struct FeedDeskNotificationPayload: Sendable, Equatable {
             type: type.lowercased(),
             id: Self.string(fields["id"]) ?? link?.id,
             messageId: Self.string(fields["messageId"]),
-            deepLink: link
+            deepLink: link,
+            offer: Self.offer(from: fields)
         )
     }
 
@@ -102,6 +108,17 @@ public struct FeedDeskNotificationPayload: Sendable, Equatable {
         }
         guard let data, let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
         return object as? [String: Any]
+    }
+
+    private static func offer(from fields: [String: Any]) -> FeedDeskOffer? {
+        guard let offeringId = string(fields["offeringId"]), let impressionId = string(fields["impressionId"]) else { return nil }
+        return FeedDeskOffer(
+            offerId: string(fields["offerId"]) ?? "",
+            offeringId: offeringId,
+            title: string(fields["title"]) ?? "",
+            message: string(fields["message"]) ?? "",
+            impressionId: impressionId
+        )
     }
 
     private static func string(_ value: Any?) -> String? {

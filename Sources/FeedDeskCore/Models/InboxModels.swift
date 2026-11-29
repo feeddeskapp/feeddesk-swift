@@ -24,6 +24,10 @@ package struct InboxItem: Codable, Sendable, Equatable, Identifiable {
     package var link: FeedDeskDeepLink? {
         deepLink.flatMap(URL.init(string:)).flatMap(FeedDeskDeepLink.init(url:))
     }
+
+    package var offer: FeedDeskOffer? {
+        FeedDeskOffer(payload: payload)
+    }
 }
 
 package struct InboxPage: Codable, Sendable, Equatable {

@@ -21,22 +21,23 @@ struct MessageStateView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.largeTitle)
-                .foregroundColor(.secondary)
+                .font(appearance.font(.largeTitle))
+                .foregroundColor(appearance.mutedText)
                 .accessibilityHidden(true)
             if let title {
                 Text(title)
-                    .font(.headline)
+                    .font(appearance.font(.headline))
+                    .foregroundColor(appearance.text)
                     .multilineTextAlignment(.center)
             }
             Text(message)
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+                .font(appearance.font(.subheadline))
+                .foregroundColor(appearance.mutedText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .font(.body.weight(.semibold))
+                    .font(appearance.font(.body).weight(.semibold))
                     .foregroundColor(appearance.primary)
                     .frame(minHeight: 44)
             }
@@ -68,9 +69,11 @@ struct StatusChip: View {
     let text: String
     let color: Color
 
+    @Environment(\.feedDeskAppearance) private var appearance
+
     var body: some View {
         Text(text)
-            .font(.caption.weight(.semibold))
+            .font(appearance.font(.caption).weight(.semibold))
             .foregroundColor(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)

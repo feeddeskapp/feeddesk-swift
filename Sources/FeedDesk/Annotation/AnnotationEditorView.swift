@@ -43,7 +43,7 @@ struct AnnotationEditorView: View {
                 }
                 toolbar
             }
-            .background(Color(.secondarySystemBackground).ignoresSafeArea())
+            .background(appearance.background(or: .secondarySystemBackground).ignoresSafeArea())
             .navigationTitle(t("annotate.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -55,7 +55,7 @@ struct AnnotationEditorView: View {
                         commitPendingText()
                         onDone(shapes)
                     }
-                    .font(.body.weight(.semibold))
+                    .font(appearance.font(.body).weight(.semibold))
                 }
             }
         }
@@ -95,11 +95,11 @@ struct AnnotationEditorView: View {
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel(t("annotate.textPlaceholder"))
             Button(t("annotate.done"), action: commitPendingText)
-                .font(.body.weight(.semibold))
+                .font(appearance.font(.body).weight(.semibold))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color(.systemBackground))
+        .background(appearance.background(or: .systemBackground))
     }
 
     private var toolbar: some View {
@@ -129,7 +129,7 @@ struct AnnotationEditorView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
-        .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
+        .background(appearance.background(or: .systemBackground).ignoresSafeArea(edges: .bottom))
     }
 
     private func drawingGesture(in rect: CGRect) -> some Gesture {
@@ -192,16 +192,16 @@ private struct ToolLabel: View {
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: symbol)
-                .font(.title3)
+                .font(appearance.font(.title3))
             Text(title)
-                .font(.caption2)
+                .font(appearance.font(.caption2))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .foregroundColor(isSelected ? .white : .primary)
+        .foregroundColor(isSelected ? appearance.onPrimary : appearance.text)
         .frame(maxWidth: .infinity, minHeight: 52)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: appearance.radius(10), style: .continuous)
                 .fill(isSelected ? appearance.primary : Color.clear)
         )
         .contentShape(Rectangle())

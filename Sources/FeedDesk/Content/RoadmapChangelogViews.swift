@@ -7,6 +7,7 @@ struct RoadmapView: View {
 
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.locale) private var locale
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         List {
@@ -25,11 +26,13 @@ struct RoadmapView: View {
                         Section {
                             if column.items.isEmpty {
                                 Text("—")
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(appearance.mutedText)
                                     .accessibilityHidden(true)
+                                    .listRowBackground(appearance.rowSurface)
                             }
                             ForEach(column.items) { item in
                                 RoadmapRow(item: item)
+                                    .listRowBackground(appearance.rowSurface)
                             }
                         } header: {
                             HStack(spacing: 6) {
@@ -39,9 +42,9 @@ struct RoadmapView: View {
                                     .accessibilityHidden(true)
                                 Text(t("roadmap.\(column.status)"))
                                 Text("\(column.items.count)")
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(appearance.mutedText)
                             }
-                            .font(.subheadline.weight(.semibold))
+                            .font(appearance.font(.subheadline).weight(.semibold))
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isHeader)
                         }
@@ -50,6 +53,7 @@ struct RoadmapView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .feedDeskListBackground()
         .refreshable { await resource.reload() }
         .task { await resource.loadIfNeeded() }
     }
@@ -60,16 +64,18 @@ private struct RoadmapRow: View {
 
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.locale) private var locale
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(item.title)
-                .font(.headline)
+                .font(appearance.font(.headline))
+                .feedDeskTextColor()
                 .fixedSize(horizontal: false, vertical: true)
             if let description = item.description, !description.isEmpty {
                 Text(MarkdownText.attributed(description))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .font(appearance.font(.subheadline))
+                    .foregroundColor(appearance.mutedText)
                     .lineLimit(4)
             }
             HStack(spacing: 10) {
@@ -80,8 +86,8 @@ private struct RoadmapRow: View {
                     Label(date, systemImage: "checkmark.circle")
                 }
             }
-            .font(.caption)
-            .foregroundColor(.secondary)
+            .font(appearance.font(.caption))
+            .foregroundColor(appearance.mutedText)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -93,6 +99,7 @@ struct ChangelogView: View {
 
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.locale) private var locale
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         List {
@@ -111,11 +118,13 @@ struct ChangelogView: View {
                         Section {
                             ChangelogEntryView(entry: entry)
                         }
+                        .listRowBackground(appearance.rowSurface)
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .feedDeskListBackground()
         .refreshable { await resource.reload() }
         .task { await resource.loadIfNeeded() }
     }
@@ -126,6 +135,7 @@ private struct ChangelogEntryView: View {
 
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.locale) private var locale
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -135,12 +145,13 @@ private struct ChangelogEntryView: View {
                 }
                 if let date = FeedDeskFormatting.day(entry.publishedAt, locale: locale) {
                     Text(date)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.caption))
+                        .foregroundColor(appearance.mutedText)
                 }
             }
             Text(entry.title)
-                .font(.title3.weight(.bold))
+                .font(appearance.font(.title3).weight(.bold))
+                .feedDeskTextColor()
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             MarkdownView(entry.body)

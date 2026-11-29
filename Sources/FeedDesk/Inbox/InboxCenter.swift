@@ -48,6 +48,10 @@ final class InboxCenter: ObservableObject {
         Task { try? await service.markSeen(ids: ids) }
     }
 
+    func item(matching link: FeedDeskDeepLink) -> InboxItem? {
+        items.first { $0.link == link }
+    }
+
     func markSeen(matching link: FeedDeskDeepLink) {
         markSeen(ids: items.filter { $0.link == link }.map(\.id))
     }

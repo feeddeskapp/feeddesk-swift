@@ -61,8 +61,13 @@ extension FeedDesk {
         if let messageId = payload.messageId {
             inbox?.markSeen(ids: [messageId])
         }
+        let pending = payload.deepLink.flatMap { inbox?.item(matching: $0)?.offer }
         if let link = payload.deepLink {
             inbox?.markSeen(matching: link)
+        }
+        if case .offer = payload.destination {
+            FeedDeskPresenter.shared.presentOffer(payload.offer ?? pending)
+            return true
         }
         FeedDeskPresenter.shared.present(destination: payload.destination)
         return true
@@ -72,6 +77,10 @@ extension FeedDesk {
     @discardableResult
     public static func handleDeepLink(_ url: URL) -> Bool {
         guard let link = FeedDeskDeepLink(url: url) else { return false }
+        if case .offer = link.destination {
+            openOffer(link: link)
+            return true
+        }
         if let inbox = FeedDeskCenter.shared.hubs()?.inbox {
             inbox.markSeen(matching: link)
             Task {
@@ -81,6 +90,22 @@ extension FeedDesk {
         }
         FeedDeskPresenter.shared.present(destination: link.destination)
         return true
+    }
+
+    @MainActor
+    private static func openOffer(link: FeedDeskDeepLink) {
+        guard let inbox = FeedDeskCenter.shared.hubs()?.inbox else { return }
+        if let offer = inbox.item(matching: link)?.offer {
+            inbox.markSeen(matching: link)
+            FeedDeskPresenter.shared.presentOffer(offer)
+            return
+        }
+        Task {
+            await inbox.refresh(force: true)
+            let offer = inbox.item(matching: link)?.offer
+            inbox.markSeen(matching: link)
+            FeedDeskPresenter.shared.presentOffer(offer)
+        }
     }
 
     @MainActor
@@ -152,15 +177,15 @@ public struct FeedDeskLauncherButton: View {
                 FeedDesk.show(type)
             } label: {
                 Label(label, systemImage: "bubble.left.and.bubble.right.fill")
-                    .font(.headline)
+                    .font(presenter.appearance.font(.headline))
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
-                    .foregroundColor(.white)
+                    .foregroundColor(presenter.appearance.onPrimary)
                     .background(Capsule().fill(presenter.appearance.primary))
                     .overlay(alignment: .topTrailing) {
                         if unread.unreadCount > 0 {
                             Text("\(unread.unreadCount)")
-                                .font(.caption2.weight(.bold))
+                                .font(presenter.appearance.font(.caption2).weight(.bold))
                                 .foregroundColor(.white)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -193,9 +218,9 @@ public struct FeedDeskMarketingOptInToggle: View {
         Toggle(isOn: Binding(get: { model.optIn }, set: { model.set($0) })) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(t("marketing.title"))
-                    .font(.body)
+                    .font(presenter.appearance.font(.body))
                 Text(t("marketing.description"))
-                    .font(.footnote)
+                    .font(presenter.appearance.font(.footnote))
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

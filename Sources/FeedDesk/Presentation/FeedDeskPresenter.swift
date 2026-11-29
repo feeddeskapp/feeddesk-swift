@@ -46,8 +46,10 @@ final class FeedDeskPresenter: ObservableObject {
     var appearance: FeedDeskAppearance {
         let options = FeedDesk.runtime?.options
         return FeedDeskAppearance(
-            brandHex: options?.brandColorHex ?? remoteConfig?.project?.brandColor,
-            theme: options?.theme ?? remoteConfig?.theme ?? .auto
+            localBrandHex: options?.brandColorHex,
+            projectBrandHex: remoteConfig?.project?.brandColor,
+            theme: options?.theme ?? remoteConfig?.theme ?? .auto,
+            remote: remoteConfig?.appearance ?? .empty
         )
     }
 
@@ -103,6 +105,9 @@ final class FeedDeskPresenter: ObservableObject {
             } else {
                 Task { await FeedDeskCenter.shared.checkPendingSurvey(force: true) }
             }
+            return
+        }
+        if case .offer = destination {
             return
         }
         if isPresenting, let sheetContext {
@@ -196,7 +201,6 @@ final class FeedDeskPresenter: ObservableObject {
             let title = String(text.prefix(80))
             try await engine.submit(FeedbackDraft(type: .feature, message: text, title: title, device: device, screen: screen))
         }
-        let appearance = self.appearance
         let root = SurveyView(
             model: model,
             offers: hubs.offers,
@@ -204,7 +208,41 @@ final class FeedDeskPresenter: ObservableObject {
             onReportBug: { [weak self] in self?.dismissSurvey { self?.present(destination: .tab(.feedback), feedbackType: .bug) } },
             onOpenChat: { [weak self] in self?.dismissSurvey { self?.present(destination: .conversation(nil)) } }
         )
-        .feedDeskEnvironment(localizer: localizer, appearance: appearance)
+        presentRetentionSheet(root, from: presenter)
+    }
+
+    func presentOffer(_ offer: FeedDeskOffer?) {
+        guard let offer, FeedDesk.engine != nil else { return }
+        bindEngine()
+        guard let engine = FeedDeskCenter.shared.hubs()?.engine else { return }
+        if let config = engine.remoteConfig {
+            guard config.retentionEnabled else { return }
+            showOffer(offer)
+            return
+        }
+        Task {
+            await engine.warmUp()
+            guard engine.remoteConfig?.retentionEnabled == true else { return }
+            FeedDeskPresenter.shared.showOffer(offer)
+        }
+    }
+
+    private func showOffer(_ offer: FeedDeskOffer) {
+        guard
+            surveyHost == nil,
+            let hubs = FeedDeskCenter.shared.hubs(),
+            let window = WindowEnvironment.keyWindow(),
+            let presenter = WindowEnvironment.topViewController(in: window)
+        else { return }
+        let root = OfferSheetView(offer: offer, offers: hubs.offers) { [weak self] in
+            self?.dismissSurvey()
+        }
+        presentRetentionSheet(root, from: presenter)
+    }
+
+    private func presentRetentionSheet<Content: View>(_ content: Content, from presenter: UIViewController) {
+        let appearance = self.appearance
+        let root = content.feedDeskEnvironment(localizer: localizer, appearance: appearance)
         let controller = FeedDeskHostingController(rootView: root)
         controller.onDisappear = { [weak self] in
             self?.surveyHost = nil
@@ -235,7 +273,12 @@ final class FeedDeskPresenter: ObservableObject {
 
     func open(_ item: InboxItem) {
         FeedDeskCenter.shared.hubs()?.inbox.markSeen(ids: [item.id])
-        present(destination: item.link?.destination ?? .home)
+        let destination = item.link?.destination ?? (item.kind == "offer" ? .offer(nil) : .home)
+        if case .offer = destination {
+            presentOffer(item.offer)
+            return
+        }
+        present(destination: destination)
     }
 
     func dismiss() {

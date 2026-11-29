@@ -77,26 +77,27 @@ struct OfferCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(t("offer.badge"), systemImage: "gift.fill")
-                .font(.caption.weight(.bold))
+                .font(appearance.font(.caption).weight(.bold))
                 .foregroundColor(appearance.accent)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .background(Capsule().fill(appearance.accent.opacity(0.14)))
             if !offer.title.isEmpty {
                 Text(offer.title)
-                    .font(.title3.weight(.bold))
+                    .font(appearance.font(.title3).weight(.bold))
+                    .feedDeskTextColor()
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
             if !offer.message.isEmpty {
                 Text(MarkdownText.attributed(offer.message))
-                    .font(.body)
-                    .foregroundColor(.secondary)
+                    .font(appearance.font(.body))
+                    .foregroundColor(appearance.mutedText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if coordinator.unavailableOfferId == offer.impressionId {
                 Text(t("offer.unavailable"))
-                    .font(.footnote)
+                    .font(appearance.font(.footnote))
                     .foregroundColor(.red)
             }
             PrimaryButton(title: t("offer.cta"), isLoading: coordinator.busyOfferId == offer.impressionId) {
@@ -110,17 +111,17 @@ struct OfferCardView: View {
                 coordinator.dismiss(offer)
                 onDismiss?()
             }
-            .font(.subheadline.weight(.semibold))
-            .foregroundColor(.secondary)
+            .font(appearance.font(.subheadline).weight(.semibold))
+            .foregroundColor(appearance.mutedText)
             .frame(maxWidth: .infinity, minHeight: 44)
         }
         .padding(18)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
+            RoundedRectangle(cornerRadius: appearance.radius(20), style: .continuous)
+                .fill(appearance.surface)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: appearance.radius(20), style: .continuous)
                 .stroke(appearance.accent.opacity(0.35), lineWidth: 1)
         )
         .accessibilityElement(children: .contain)

@@ -55,8 +55,7 @@ public struct FeedDeskSupportSection: View {
                 description: showsDescriptions ? t(tab.supportDescriptionKey) : nil,
                 badge: tab == .chat ? unread.unreadChatCount : 0,
                 badgeLabel: { t("a11y.unread", ["count": String($0)]) },
-                tint: presenter.appearance.primary,
-                badgeColor: presenter.appearance.accent
+                appearance: presenter.appearance
             )
         }
     }
@@ -68,8 +67,7 @@ private struct FeedDeskSupportRow: View {
     let description: String?
     let badge: Int
     let badgeLabel: (Int) -> String
-    let tint: Color
-    let badgeColor: Color
+    let appearance: FeedDeskAppearance
 
     var body: some View {
         Button {
@@ -77,17 +75,17 @@ private struct FeedDeskSupportRow: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: tab.symbolName)
-                    .font(.body.weight(.semibold))
-                    .foregroundColor(tint)
+                    .font(appearance.font(.body).weight(.semibold))
+                    .foregroundColor(appearance.primary)
                     .frame(minWidth: 28)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.body)
+                        .font(appearance.font(.body))
                         .foregroundColor(.primary)
                     if let description {
                         Text(description)
-                            .font(.footnote)
+                            .font(appearance.font(.footnote))
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -95,15 +93,15 @@ private struct FeedDeskSupportRow: View {
                 Spacer(minLength: 8)
                 if badge > 0 {
                     Text("\(badge)")
-                        .font(.caption.weight(.bold))
+                        .font(appearance.font(.caption).weight(.bold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(badgeColor))
+                        .background(Capsule().fill(appearance.accent))
                         .accessibilityHidden(true)
                 }
                 Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
+                    .font(appearance.font(.footnote).weight(.semibold))
                     .foregroundColor(Color(.tertiaryLabel))
                     .accessibilityHidden(true)
             }

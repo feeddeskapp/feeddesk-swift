@@ -36,45 +36,45 @@ struct InboxBannerView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .font(.title3)
+                .font(appearance.font(.title3))
                 .foregroundColor(appearance.primary)
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(appearance.primary.opacity(0.12)))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.primary)
+                    .font(appearance.font(.subheadline).weight(.semibold))
+                    .foregroundColor(appearance.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let body = item.body, !body.isEmpty {
                     Text(body)
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.footnote))
+                        .foregroundColor(appearance.mutedText)
                         .lineLimit(2)
                 }
                 HStack(spacing: 16) {
                     Button(t("inbox.open"), action: open)
-                        .font(.footnote.weight(.bold))
+                        .font(appearance.font(.footnote).weight(.bold))
                         .foregroundColor(appearance.primary)
                     Button(t("inbox.dismiss"), action: dismiss)
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.footnote))
+                        .foregroundColor(appearance.mutedText)
                 }
                 .padding(.top, 2)
             }
             Spacer(minLength: 0)
             Button(action: dismiss) {
                 Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(.secondary)
+                    .font(appearance.font(.footnote).weight(.semibold))
+                    .foregroundColor(appearance.mutedText)
                     .frame(width: 32, height: 32)
             }
             .accessibilityLabel(t("inbox.dismiss"))
         }
         .padding(14)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
+            RoundedRectangle(cornerRadius: appearance.radius(18), style: .continuous)
+                .fill(appearance.surface)
                 .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: 6)
         )
         .accessibilityElement(children: .contain)

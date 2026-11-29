@@ -26,7 +26,7 @@ struct FeedDeskTabBar: View {
                 withAnimation { proxy.scrollTo(tab, anchor: .center) }
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(appearance.background)
     }
 
     private func tabButton(_ tab: FeedDeskTab) -> some View {
@@ -42,19 +42,19 @@ struct FeedDeskTabBar: View {
                     .lineLimit(1)
                 if count > 0 {
                     Text("\(count)")
-                        .font(.caption2.weight(.bold))
+                        .font(appearance.font(.caption2).weight(.bold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
                         .background(Capsule().fill(appearance.accent))
                 }
             }
-            .font(.subheadline.weight(.semibold))
-            .foregroundColor(isSelected ? .white : .primary)
+            .font(appearance.font(.subheadline).weight(.semibold))
+            .foregroundColor(isSelected ? appearance.onPrimary : appearance.text)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .frame(minHeight: 36)
-            .background(Capsule().fill(isSelected ? appearance.primary : Color(.secondarySystemGroupedBackground)))
+            .background(Capsule().fill(isSelected ? appearance.primary : appearance.surface))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(t(tab.titleKey))

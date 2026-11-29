@@ -23,22 +23,22 @@ struct ChatThreadView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.secondarySystemGroupedBackground))
-            Divider()
+                .background(appearance.surface)
+            FeedDeskDivider()
             messages
             if model.isClosed {
                 Text(t("chat.closed"))
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
+                    .font(appearance.font(.footnote))
+                    .foregroundColor(appearance.mutedText)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity)
-                    .background(Color(.tertiarySystemFill))
+                    .background(appearance.subtleFill)
             }
             ChatComposerView(model: model)
         }
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .background(appearance.background.ignoresSafeArea())
         .navigationTitle(t("chat.title"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: model.appear)
@@ -131,12 +131,12 @@ struct ChatMessageRow: View {
             }
         } else if message.isSystem {
             Text(systemText)
-                .font(.footnote)
-                .foregroundColor(.secondary)
+                .font(appearance.font(.footnote))
+                .foregroundColor(appearance.mutedText)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(Color(.tertiarySystemFill)))
+                .background(Capsule().fill(appearance.subtleFill))
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(systemText)
         } else if actions.isEmpty {
@@ -185,8 +185,8 @@ struct ChatMessageRow: View {
             VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
                 if !isMine {
                     Text(senderLabel)
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.caption).weight(.semibold))
+                        .foregroundColor(appearance.mutedText)
                 }
                 if hasBubbleContent {
                 VStack(alignment: .leading, spacing: 6) {
@@ -195,8 +195,8 @@ struct ChatMessageRow: View {
                     }
                     if let body = message.body, !body.isEmpty {
                         Text(MarkdownText.attributed(body))
-                            .font(.body)
-                            .foregroundColor(isMine ? .white : .primary)
+                            .font(appearance.font(.body))
+                            .foregroundColor(isMine ? appearance.onPrimary : appearance.text)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }
@@ -204,8 +204,8 @@ struct ChatMessageRow: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
                 .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(isMine ? appearance.primary : Color(.secondarySystemGroupedBackground))
+                    RoundedRectangle(cornerRadius: appearance.radius(18), style: .continuous)
+                        .fill(isMine ? appearance.primary : appearance.surface)
                 )
                 }
                 HStack(spacing: 4) {
@@ -217,8 +217,8 @@ struct ChatMessageRow: View {
                         Text(t("chat.read"))
                     }
                 }
-                .font(.caption2)
-                .foregroundColor(.secondary)
+                .font(appearance.font(.caption2))
+                .foregroundColor(appearance.mutedText)
             }
             if !isMine { Spacer(minLength: 48) }
         }
@@ -254,23 +254,23 @@ struct ChatActionButtons: View {
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                             Image(systemName: "chevron.forward")
-                                .font(.caption.weight(.semibold))
+                                .font(appearance.font(.caption).weight(.semibold))
                                 .accessibilityHidden(true)
                         }
-                        .font(.subheadline.weight(.semibold))
+                        .font(appearance.font(.subheadline).weight(.semibold))
                         .foregroundColor(appearance.primary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .frame(minHeight: 44)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle(cornerRadius: appearance.radius(14), style: .continuous)
                                 .stroke(appearance.primary.opacity(0.35), lineWidth: 1)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(Color(.secondarySystemGroupedBackground))
+                                    RoundedRectangle(cornerRadius: appearance.radius(14), style: .continuous)
+                                        .fill(appearance.surface)
                                 )
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: appearance.radius(14), style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(t(action.titleKey))
@@ -299,6 +299,8 @@ extension ChatAction {
 }
 
 private struct AttachmentThumbnail: View {
+    @Environment(\.feedDeskAppearance) private var appearance
+
     let attachment: ChatAttachment
 
     var body: some View {
@@ -308,23 +310,23 @@ private struct AttachmentThumbnail: View {
                 case .success(let image):
                     image.resizable().scaledToFill()
                 case .failure:
-                    Image(systemName: "photo").foregroundColor(.secondary)
+                    Image(systemName: "photo").foregroundColor(appearance.mutedText)
                 default:
                     ProgressView()
                 }
             }
             .frame(width: 200, height: thumbnailHeight)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: appearance.radius(12), style: .continuous))
             .accessibilityHidden(true)
         } else if let url = attachment.url.flatMap(URL.init(string:)) {
             Link(destination: url) {
                 Label(attachment.fileName ?? "PDF", systemImage: "doc.richtext")
-                    .font(.subheadline.weight(.semibold))
+                    .font(appearance.font(.subheadline).weight(.semibold))
                     .lineLimit(2)
             }
         } else {
             Label(attachment.fileName ?? "PDF", systemImage: "doc.richtext")
-                .font(.subheadline)
+                .font(appearance.font(.subheadline))
         }
     }
 
@@ -349,30 +351,30 @@ private struct PendingMessageRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if pending.imageCount > 0 {
                         Label("\(pending.imageCount)", systemImage: "photo")
-                            .font(.caption)
-                            .foregroundColor(.white.opacity(0.9))
+                            .font(appearance.font(.caption))
+                            .foregroundColor(appearance.onPrimary.opacity(0.9))
                     }
                     if !pending.body.isEmpty {
                         Text(pending.body)
-                            .font(.body)
-                            .foregroundColor(.white)
+                            .font(appearance.font(.body))
+                            .foregroundColor(appearance.onPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(appearance.primary.opacity(0.6)))
+                .background(RoundedRectangle(cornerRadius: appearance.radius(18), style: .continuous).fill(appearance.primary.opacity(0.6)))
                 if pending.failed {
                     HStack(spacing: 12) {
                         Button(t("action.retry"), action: retry)
                         Button(t("action.cancel"), role: .destructive, action: discard)
                     }
-                    .font(.caption.weight(.semibold))
+                    .font(appearance.font(.caption).weight(.semibold))
                     .buttonStyle(.borderless)
                 } else {
                     Text(t("action.sending"))
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.caption2))
+                        .foregroundColor(appearance.mutedText)
                 }
             }
         }
@@ -384,15 +386,16 @@ private struct TypingIndicatorRow: View {
     let name: String
 
     @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         HStack {
             Text(name.isEmpty ? t("chat.typingTeam") : t("chat.typing", ["name": name]))
-                .font(.footnote.italic())
-                .foregroundColor(.secondary)
+                .font(appearance.font(.footnote).italic())
+                .foregroundColor(appearance.mutedText)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(Color(.secondarySystemGroupedBackground)))
+                .background(Capsule().fill(appearance.surface))
             Spacer()
         }
         .accessibilityAddTraits(.updatesFrequently)

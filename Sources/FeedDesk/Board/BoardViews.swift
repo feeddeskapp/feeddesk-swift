@@ -24,6 +24,7 @@ struct BoardView: View {
             content
         }
         .listStyle(.insetGrouped)
+        .feedDeskListBackground()
         .refreshable { await model.reload() }
         .task { await model.loadIfNeeded() }
         .background(
@@ -45,11 +46,12 @@ struct BoardView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(t("board.title"))
-                    .font(.title3.weight(.bold))
+                    .font(appearance.font(.title3).weight(.bold))
+                    .feedDeskTextColor()
                     .accessibilityAddTraits(.isHeader)
                 Text(t("board.subtitle"))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .font(appearance.font(.subheadline))
+                    .foregroundColor(appearance.mutedText)
             }
             SearchField(placeholder: t("board.search"), text: $model.query)
             HStack(spacing: 12) {
@@ -62,8 +64,8 @@ struct BoardView: View {
                     showsNewRequest = true
                 } label: {
                     Label(t("board.new"), systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.white)
+                        .font(appearance.font(.subheadline).weight(.semibold))
+                        .foregroundColor(appearance.onPrimary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(Capsule().fill(appearance.primary))
@@ -73,7 +75,7 @@ struct BoardView: View {
             }
             if model.voteFailed {
                 Text(t("error.generic"))
-                    .font(.footnote)
+                    .font(appearance.font(.footnote))
                     .foregroundColor(.red)
             }
         }
@@ -105,6 +107,7 @@ struct BoardView: View {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }
+            .listRowBackground(appearance.rowSurface)
         }
     }
 
@@ -134,13 +137,15 @@ struct SearchField: View {
     @Binding var text: String
 
     @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .foregroundColor(.secondary)
+                .foregroundColor(appearance.mutedText)
                 .accessibilityHidden(true)
             TextField(placeholder, text: $text)
+                .feedDeskTextColor()
                 .disableAutocorrection(true)
                 .submitLabel(.search)
                 .accessibilityLabel(placeholder)
@@ -149,7 +154,7 @@ struct SearchField: View {
                     text = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.secondary)
+                        .foregroundColor(appearance.mutedText)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(t("action.cancel"))
@@ -157,7 +162,7 @@ struct SearchField: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(.tertiarySystemFill)))
+        .background(RoundedRectangle(cornerRadius: appearance.radius(10), style: .continuous).fill(appearance.subtleFill))
     }
 }
 
@@ -166,32 +171,33 @@ struct BoardRow: View {
     let onVote: () -> Void
 
     @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VoteButton(item: item, action: onVote)
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.title)
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                    .font(appearance.font(.headline))
+                    .foregroundColor(appearance.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let description = item.description, !description.isEmpty {
                     Text(MarkdownText.attributed(description))
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.subheadline))
+                        .foregroundColor(appearance.mutedText)
                         .lineLimit(3)
                 }
                 HStack(spacing: 8) {
                     StatusChip(text: t.status(item.status), color: FeedDeskFormatting.statusColor(item.status))
                     if item.commentCount > 0 {
                         Label(t("board.comments", ["count": String(item.commentCount)]), systemImage: "bubble.left")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                            .font(appearance.font(.caption))
+                            .foregroundColor(appearance.mutedText)
                     }
                     if item.mine {
                         Text(t("board.mine"))
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                            .font(appearance.font(.caption))
+                            .foregroundColor(appearance.mutedText)
                     }
                 }
             }
@@ -216,15 +222,15 @@ struct VoteButton: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: item.voted ? "arrowtriangle.up.fill" : "arrowtriangle.up")
-                    .font(.footnote.weight(.bold))
+                    .font(appearance.font(.footnote).weight(.bold))
                 Text("\(item.voteCount)")
-                    .font(.subheadline.weight(.bold))
+                    .font(appearance.font(.subheadline).weight(.bold))
                     .monospacedDigit()
             }
-            .foregroundColor(item.voted ? .white : appearance.primary)
+            .foregroundColor(item.voted ? appearance.onPrimary : appearance.primary)
             .frame(minWidth: 48, minHeight: 52)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: appearance.radius(12), style: .continuous)
                     .fill(item.voted ? appearance.primary : appearance.primary.opacity(0.1))
             )
         }
@@ -257,36 +263,39 @@ struct BoardDetailView: View {
                         VoteButton(item: detail.item, action: model.toggleVote)
                         VStack(alignment: .leading, spacing: 8) {
                             Text(detail.item.title)
-                                .font(.title3.weight(.bold))
+                                .font(appearance.font(.title3).weight(.bold))
+                                .feedDeskTextColor()
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityAddTraits(.isHeader)
                             HStack(spacing: 8) {
                                 StatusChip(text: t.status(detail.item.status), color: FeedDeskFormatting.statusColor(detail.item.status))
                                 Text(t("board.votes", ["count": String(detail.item.voteCount)]))
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .font(appearance.font(.caption))
+                                    .foregroundColor(appearance.mutedText)
                             }
                             if detail.item.mine {
                                 Text(t("board.mine"))
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .font(appearance.font(.caption))
+                                    .foregroundColor(appearance.mutedText)
                             }
                         }
                     }
                     if model.voteFailed {
                         Text(t("error.generic"))
-                            .font(.footnote)
+                            .font(appearance.font(.footnote))
                             .foregroundColor(.red)
                     }
                     if let description = detail.item.description, !description.isEmpty {
                         Text(MarkdownText.attributed(description))
-                            .font(.body)
+                            .font(appearance.font(.body))
+                            .feedDeskTextColor()
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if !detail.teamReplies.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             Text(t("board.teamReply"))
-                                .font(.headline)
+                                .font(appearance.font(.headline))
+                                .feedDeskTextColor()
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(detail.teamReplies) { reply in
                                 TeamReplyView(reply: reply)
@@ -302,7 +311,7 @@ struct BoardDetailView: View {
                 LoadingStateView()
             }
         }
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .background(appearance.background.ignoresSafeArea())
         .navigationTitle(t("board.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
@@ -323,21 +332,23 @@ struct TeamReplyView: View {
                     .foregroundColor(appearance.primary)
                     .accessibilityHidden(true)
                 Text(reply.authorName ?? t("chat.team"))
-                    .font(.subheadline.weight(.semibold))
+                    .font(appearance.font(.subheadline).weight(.semibold))
+                    .feedDeskTextColor()
                 Spacer(minLength: 0)
                 if let date = FeedDeskFormatting.relative(reply.createdAt, locale: locale) {
                     Text(date)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                        .font(appearance.font(.caption))
+                        .foregroundColor(appearance.mutedText)
                 }
             }
             Text(MarkdownText.attributed(reply.body))
-                .font(.body)
+                .font(appearance.font(.body))
+                .feedDeskTextColor()
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: appearance.radius(14), style: .continuous).fill(appearance.surface))
         .accessibilityElement(children: .combine)
     }
 }
@@ -347,6 +358,7 @@ struct NewRequestView: View {
     let onCreated: () -> Void
 
     @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
     @FocusState private var focused: Bool
 
     init(model: NewRequestModel, onCreated: @escaping () -> Void) {
@@ -372,7 +384,7 @@ struct NewRequestView: View {
                             .accessibilityLabel(t("form.message.label"))
                         if model.message.isEmpty {
                             Text(t("form.message.placeholder.feature"))
-                                .foregroundColor(Color(.placeholderText))
+                                .foregroundColor(appearance.mutedText(or: Color(.placeholderText)))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 8)
                                 .allowsHitTesting(false)
@@ -383,12 +395,12 @@ struct NewRequestView: View {
                 }
                 if model.showsTitleError {
                     Text(t("form.message.required"))
-                        .font(.footnote)
+                        .font(appearance.font(.footnote))
                         .foregroundColor(.red)
                 }
                 if let failure = model.failure {
                     Text(t(failure == .offline ? "error.offline" : "error.generic"))
-                        .font(.footnote)
+                        .font(appearance.font(.footnote))
                         .foregroundColor(.red)
                 }
                 PrimaryButton(title: model.isSending ? t("action.sending") : t("action.send"), isLoading: model.isSending) {
@@ -402,7 +414,7 @@ struct NewRequestView: View {
             }
             .padding(20)
         }
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .background(appearance.background.ignoresSafeArea())
         .navigationTitle(t("board.new"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { focused = true }

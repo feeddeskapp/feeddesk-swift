@@ -40,12 +40,12 @@ struct FeedDeskSheetView: View {
                     FeedDeskTabBar(tabs: tabs, selection: $navigator.selectedTab) { tab in
                         tab == .chat ? unread.unreadChatCount : 0
                     }
-                    Divider()
+                    FeedDeskDivider()
                 }
                 tabContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(appearance.background.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -58,7 +58,8 @@ struct FeedDeskSheetView: View {
                 }
                 ToolbarItem(placement: .principal) {
                     Text(resolution.showsTitle ? t(selectedTab.titleKey) : "")
-                        .font(.headline)
+                        .font(appearance.font(.headline))
+                        .foregroundColor(appearance.text)
                         .accessibilityAddTraits(.isHeader)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {

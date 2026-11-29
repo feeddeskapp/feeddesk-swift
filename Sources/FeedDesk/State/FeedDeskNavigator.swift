@@ -34,7 +34,7 @@ final class FeedDeskNavigator: ObservableObject {
         case .conversation(let id):
             selectedTab = .chat
             conversationRequest = ConversationRequest(conversationId: id)
-        case .survey:
+        case .survey, .offer:
             break
         }
     }

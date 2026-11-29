@@ -46,9 +46,11 @@ struct ChatHomeView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .listRowBackground(appearance.rowSurface)
             }
         }
         .listStyle(.insetGrouped)
+        .feedDeskListBackground()
         .refreshable { await hub.refresh() }
         .task { await hub.refresh() }
         .background(
@@ -81,6 +83,7 @@ struct ChatStatusLine: View {
     let status: ChatStatus?
 
     @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         let online = status?.online ?? false
@@ -90,8 +93,8 @@ struct ChatStatusLine: View {
                 .frame(width: 9, height: 9)
                 .accessibilityHidden(true)
             Text(t(online ? "chat.subtitle.online" : "chat.subtitle.offline"))
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+                .font(appearance.font(.subheadline))
+                .foregroundColor(appearance.mutedText)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .opacity(status == nil ? 0 : 1)
@@ -110,7 +113,7 @@ private struct ConversationRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: conversation.isClosed ? "checkmark.bubble" : "bubble.left.and.bubble.right.fill")
-                .font(.title3)
+                .font(appearance.font(.title3))
                 .foregroundColor(appearance.primary)
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(appearance.primary.opacity(0.12)))
@@ -118,24 +121,25 @@ private struct ConversationRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(conversation.subject ?? t("chat.title"))
-                        .font(.headline)
+                        .font(appearance.font(.headline))
+                        .feedDeskTextColor()
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     if let time = FeedDeskFormatting.relative(conversation.lastMessageAt ?? conversation.createdAt, locale: locale) {
                         Text(time)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                            .font(appearance.font(.caption))
+                            .foregroundColor(appearance.mutedText)
                     }
                 }
                 HStack {
                     Text(isTyping ? t("chat.typingTeam") : (conversation.lastMessagePreview ?? ""))
-                        .font(.subheadline)
-                        .foregroundColor(isTyping ? appearance.primary : .secondary)
+                        .font(appearance.font(.subheadline))
+                        .foregroundColor(isTyping ? appearance.primary : appearance.mutedText)
                         .lineLimit(2)
                     Spacer(minLength: 4)
                     if conversation.unread > 0 {
                         Text("\(conversation.unread)")
-                            .font(.caption.weight(.bold))
+                            .font(appearance.font(.caption).weight(.bold))
                             .foregroundColor(.white)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)

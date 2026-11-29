@@ -28,7 +28,7 @@ struct ChatComposerView: View {
             }
             if model.attachmentFailed {
                 Text(t("chat.attachmentFailed"))
-                    .font(.footnote)
+                    .font(appearance.font(.footnote))
                     .foregroundColor(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
@@ -42,15 +42,16 @@ struct ChatComposerView: View {
                 iconButton(symbol: "doc.badge.plus", label: t("chat.attach") + ", PDF") { showsFileImporter = true }
                     .disabled(!model.canAddAttachment)
                 ComposerTextField(placeholder: t("chat.placeholder"), text: $model.draft)
+                    .feedDeskTextColor()
                     .focused($isFocused)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color(.separator), lineWidth: 0.5))
+                    .background(RoundedRectangle(cornerRadius: appearance.radius(18), style: .continuous).fill(appearance.surface))
+                    .overlay(RoundedRectangle(cornerRadius: appearance.radius(18), style: .continuous).stroke(appearance.border, lineWidth: 0.5))
                 Button(action: model.send) {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.system(size: 32))
-                        .foregroundColor(model.canSend ? appearance.primary : Color(.tertiaryLabel))
+                        .foregroundColor(model.canSend ? appearance.primary : appearance.mutedText(or: Color(.tertiaryLabel)))
                 }
                 .disabled(!model.canSend)
                 .accessibilityLabel(t("action.send"))
@@ -59,7 +60,7 @@ struct ChatComposerView: View {
             .padding(.horizontal, 10)
         }
         .padding(.vertical, 8)
-        .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
+        .background(appearance.background(or: .systemBackground).ignoresSafeArea(edges: .bottom))
         .fileImporter(isPresented: $showsFileImporter, allowedContentTypes: [.pdf], allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first {
                 model.addDocument(at: url)
@@ -88,7 +89,7 @@ struct ChatComposerView: View {
     private func iconButton(symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.title3)
+                .font(appearance.font(.title3))
                 .foregroundColor(appearance.primary)
                 .frame(minWidth: 36, minHeight: 44)
         }
@@ -117,6 +118,7 @@ private struct AttachmentPreview: View {
     let remove: () -> Void
 
     @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -128,23 +130,23 @@ private struct AttachmentPreview: View {
                 } else {
                     VStack(spacing: 4) {
                         Image(systemName: "doc.richtext")
-                            .font(.title2)
+                            .font(appearance.font(.title2))
                         Text(attachment.upload.fileName)
-                            .font(.caption2)
+                            .font(appearance.font(.caption2))
                             .lineLimit(1)
                     }
                     .padding(4)
-                    .foregroundColor(.secondary)
-                    .background(Color(.tertiarySystemFill))
+                    .foregroundColor(appearance.mutedText)
+                    .background(appearance.subtleFill)
                 }
             }
             .frame(width: 64, height: 64)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: appearance.radius(10), style: .continuous))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(attachment.upload.fileName)
             Button(action: remove) {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.body)
+                    .font(appearance.font(.body))
                     .foregroundColor(.white)
                     .background(Circle().fill(Color.black.opacity(0.6)))
             }
@@ -168,7 +170,7 @@ private struct ModernPhotoPicker: View {
         let tint = appearance.primary
         PhotosPicker(selection: $selection, maxSelectionCount: limit, matching: .images) {
             Image(systemName: "photo.on.rectangle")
-                .font(.title3)
+                .font(appearance.font(.title3))
                 .foregroundColor(tint)
                 .frame(minWidth: 36, minHeight: 44)
         }

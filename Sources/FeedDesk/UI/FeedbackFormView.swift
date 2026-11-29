@@ -14,12 +14,13 @@ struct FeedbackFormView: View {
 
     @FocusState private var focusedField: Field?
     @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text(t(type.titleKey))
-                    .font(.title2.weight(.bold))
+                    .font(appearance.font(.title2).weight(.bold))
                     .accessibilityAddTraits(.isHeader)
 
                 if type == .general {
@@ -73,7 +74,7 @@ struct FeedbackFormView: View {
                     .accessibilityHint(t(type.messagePlaceholderKey))
                 if model.message.isEmpty {
                     Text(t(type.messagePlaceholderKey))
-                        .foregroundColor(Color(.placeholderText))
+                        .foregroundColor(appearance.mutedText(or: Color(.placeholderText)))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 8)
                         .allowsHitTesting(false)
@@ -83,7 +84,7 @@ struct FeedbackFormView: View {
             .modifier(FieldBackground(isInvalid: model.showsMessageError))
             if model.showsMessageError {
                 Text(t("form.message.required"))
-                    .font(.footnote)
+                    .font(appearance.font(.footnote))
                     .foregroundColor(.red)
                     .accessibilityAddTraits(.updatesFrequently)
             }
@@ -121,8 +122,8 @@ private struct RatingView: View {
                         rating = value
                     } label: {
                         Image(systemName: value <= rating ? "star.fill" : "star")
-                            .font(.title)
-                            .foregroundColor(value <= rating ? appearance.accent : Color(.tertiaryLabel))
+                            .font(appearance.font(.title))
+                            .foregroundColor(value <= rating ? appearance.accent : appearance.mutedText(or: Color(.tertiaryLabel)))
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.plain)
@@ -148,6 +149,7 @@ private struct ScreenshotSection: View {
     let type: FeedbackType
 
     @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         if model.attachScreenshot, let image = model.screenshot {
@@ -157,10 +159,10 @@ private struct ScreenshotSection: View {
                         .resizable()
                         .scaledToFit()
                         .frame(maxHeight: 150)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: appearance.radius(10), style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(Color(.separator), lineWidth: 0.5)
+                            RoundedRectangle(cornerRadius: appearance.radius(10), style: .continuous)
+                                .stroke(appearance.border, lineWidth: 0.5)
                         )
                 }
                 .buttonStyle(.plain)
@@ -175,19 +177,19 @@ private struct ScreenshotSection: View {
                     }
                     .frame(minHeight: 44)
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(appearance.font(.subheadline).weight(.semibold))
                 Spacer(minLength: 0)
             }
         } else if model.screenshot != nil {
             Button(action: model.addScreenshot) {
                 Label(t("screenshot.add"), systemImage: "camera.viewfinder")
-                    .font(.subheadline.weight(.semibold))
+                    .font(appearance.font(.subheadline).weight(.semibold))
                     .frame(minHeight: 44)
             }
         } else if type == .bug {
             Text(t("screenshot.failed"))
-                .font(.footnote)
-                .foregroundColor(.secondary)
+                .font(appearance.font(.footnote))
+                .foregroundColor(appearance.mutedText)
         }
     }
 }
