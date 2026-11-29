@@ -1,6 +1,7 @@
 #if canImport(UIKit)
 import FeedDeskCore
 import SwiftUI
+import UIKit
 
 struct ChatThreadView: View {
     @ObservedObject var model: ChatThreadModel
@@ -76,6 +77,7 @@ struct ChatThreadView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 12)
             }
+            .simultaneousGesture(TapGesture().onEnded(dismissKeyboard))
             .onChange(of: model.timeline.lastMessageId) { _ in scrollToBottom(proxy) }
             .onChange(of: model.timeline.pending.count) { _ in scrollToBottom(proxy) }
             .onChange(of: hub.typingName) { _ in scrollToBottom(proxy) }
@@ -88,6 +90,10 @@ struct ChatThreadView: View {
                 proxy.scrollTo(pinnedFirstId, anchor: .top)
             }
         }
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool = true) {
