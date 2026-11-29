@@ -122,6 +122,7 @@ struct ChatMessageRow: View {
     @Environment(\.locale) private var locale
 
     @EnvironmentObject private var offers: OfferCoordinator
+    @ObservedObject private var presenter = FeedDeskPresenter.shared
 
     var body: some View {
         if message.kind == "offer", let offer = FeedDeskOffer(payload: message.payload) {
@@ -138,9 +139,24 @@ struct ChatMessageRow: View {
                 .background(Capsule().fill(Color(.tertiarySystemFill)))
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(systemText)
-        } else {
+        } else if actions.isEmpty {
             bubbleRow
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                bubbleRow
+                ChatActionButtons(actions: actions) { action in
+                    presenter.present(destination: .tab(action.tab), feedbackType: action.feedbackType)
+                }
+            }
         }
+    }
+
+    private var actions: [ChatAction] {
+        message.actions.filter { $0.isAvailable(in: presenter.availableTabs) }
+    }
+
+    private var hasBubbleContent: Bool {
+        !(message.body ?? "").isEmpty || !message.attachments.isEmpty
     }
 
     private var isMine: Bool { message.sender == .endUser }
@@ -172,6 +188,7 @@ struct ChatMessageRow: View {
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
                 }
+                if hasBubbleContent {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(message.attachments) { attachment in
                         AttachmentThumbnail(attachment: attachment)
@@ -190,6 +207,7 @@ struct ChatMessageRow: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(isMine ? appearance.primary : Color(.secondarySystemGroupedBackground))
                 )
+                }
                 HStack(spacing: 4) {
                     if let time = FeedDeskFormatting.time(message.createdAt, locale: locale) {
                         Text(time)
@@ -214,6 +232,69 @@ struct ChatMessageRow: View {
         if !message.attachments.isEmpty { parts.append(t("chat.attach")) }
         if showsRead { parts.append(t("chat.read")) }
         return parts.joined(separator: ", ")
+    }
+}
+
+struct ChatActionButtons: View {
+    let actions: [ChatAction]
+    let open: (ChatAction) -> Void
+
+    @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(actions) { action in
+                    Button { open(action) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: action.symbol)
+                                .accessibilityHidden(true)
+                            Text(t(action.titleKey))
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Image(systemName: "chevron.forward")
+                                .font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(appearance.primary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .frame(minHeight: 44)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(appearance.primary.opacity(0.35), lineWidth: 1)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(Color(.secondarySystemGroupedBackground))
+                                )
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t(action.titleKey))
+                    .accessibilityAddTraits(.isButton)
+                }
+            }
+            Spacer(minLength: 48)
+        }
+    }
+}
+
+extension ChatAction {
+    var titleKey: String {
+        switch self {
+        case .tab(let tab): return tab.titleKey
+        case .feedbackForm(let type): return type.titleKey
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .tab(let tab): return tab.symbolName
+        case .feedbackForm(let type): return type.symbolName
+        }
     }
 }
 

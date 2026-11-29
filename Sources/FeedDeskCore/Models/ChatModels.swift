@@ -151,6 +151,60 @@ package struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
         package var event: String
         package var type: String?
     }
+
+    package var actions: [ChatAction] {
+        guard sender == .team, kind == "text", case .object(let object)? = payload, case .array(let items)? = object["actions"] else { return [] }
+        var seen = Set<ChatAction>()
+        return items.compactMap { item -> ChatAction? in
+            guard case .object(let action) = item,
+                  case .string("open")? = action["type"],
+                  case .string(let target)? = action["target"],
+                  let parsed = ChatAction(target: target),
+                  seen.insert(parsed).inserted
+            else { return nil }
+            return parsed
+        }
+    }
+}
+
+package enum ChatAction: Hashable, Sendable, Identifiable {
+    case tab(FeedDeskTab)
+    case feedbackForm(FeedbackType)
+
+    package init?(target: String) {
+        switch target {
+        case "feedback": self = .tab(.feedback)
+        case "board": self = .tab(.board)
+        case "roadmap": self = .tab(.roadmap)
+        case "changelog": self = .tab(.changelog)
+        case "bug": self = .feedbackForm(.bug)
+        case "feature": self = .feedbackForm(.feature)
+        default: return nil
+        }
+    }
+
+    package var id: String {
+        switch self {
+        case .tab(let tab): return tab.rawValue
+        case .feedbackForm(let type): return type.rawValue
+        }
+    }
+
+    package var tab: FeedDeskTab {
+        switch self {
+        case .tab(let tab): return tab
+        case .feedbackForm: return .feedback
+        }
+    }
+
+    package var feedbackType: FeedbackType? {
+        if case .feedbackForm(let type) = self { return type }
+        return nil
+    }
+
+    package func isAvailable(in visibleTabs: [FeedDeskTab]) -> Bool {
+        visibleTabs.contains(tab)
+    }
 }
 
 package struct MessagePage: Codable, Sendable, Equatable {

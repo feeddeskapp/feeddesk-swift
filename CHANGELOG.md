@@ -3,6 +3,7 @@
 - `FeedDesk.show(tab:exclusive:)` and `FeedDesk.show(tabs:)` open the widget with only the given tabs; a single tab hides the tab bar and shows its title.
 - `FeedDeskSupportSection`: ready-made "Support" section for settings screens with one row per enabled tab and a chat unread badge.
 - New strings: `support.title`, `support.<tab>.description`.
+- Chat: team messages can carry section buttons (`payload.actions`); tapping one opens that widget section (feedback, bug report, feature request, requests board, roadmap, what's new). Buttons for tabs that are turned off are hidden.
 
 ## 0.2.0
 
