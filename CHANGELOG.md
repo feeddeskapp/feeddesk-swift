@@ -1,5 +1,6 @@
-## Unreleased
+## 0.3.0
 
+- Chat opens at the latest message: older pages load only after the thread is pinned to the bottom, and reopening the chat scrolls to the bottom too.
 - Widget appearance from the panel (`widget.appearance`): light/dark colors, corner radius and font apply to every widget screen; `brandColorHex` and `theme` in code still win. Older servers without `appearance` keep the current look.
 - `FeedDesk.show(tab:exclusive:)` and `FeedDesk.show(tabs:)` open the widget with only the given tabs; a single tab hides the tab bar and shows its title.
 - `FeedDeskSupportSection`: ready-made "Support" section for settings screens with one row per enabled tab and a chat unread badge.

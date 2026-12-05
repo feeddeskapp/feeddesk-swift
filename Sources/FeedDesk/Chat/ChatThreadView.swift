@@ -8,6 +8,7 @@ struct ChatThreadView: View {
     @ObservedObject var hub: ChatHub
 
     @State private var pinnedFirstId: String?
+    @State private var isPinnedToBottom = false
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.feedDeskAppearance) private var appearance
 
@@ -33,7 +34,7 @@ struct ChatThreadView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 10) {
-                    if model.timeline.hasMoreBefore {
+                    if model.timeline.hasMoreBefore && isPinnedToBottom {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: 36)
                             .onAppear {
@@ -78,11 +79,18 @@ struct ChatThreadView: View {
                 .padding(.vertical, 12)
             }
             .simultaneousGesture(TapGesture().onEnded(dismissKeyboard))
+            .onAppear {
+                if !model.isLoadingInitial && !model.timeline.isEmpty { pinToBottom(proxy) }
+            }
             .onChange(of: model.timeline.lastMessageId) { _ in scrollToBottom(proxy) }
             .onChange(of: model.timeline.pending.count) { _ in scrollToBottom(proxy) }
             .onChange(of: hub.typingName) { _ in scrollToBottom(proxy) }
             .onChange(of: model.isLoadingInitial) { loading in
-                if !loading { scrollToBottom(proxy, animated: false) }
+                if loading {
+                    isPinnedToBottom = false
+                } else {
+                    pinToBottom(proxy)
+                }
             }
             .onChange(of: model.timeline.messages.first?.id) { _ in
                 guard let pinnedFirstId else { return }
@@ -96,12 +104,24 @@ struct ChatThreadView: View {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
+    private func pinToBottom(_ proxy: ScrollViewProxy) {
+        DispatchQueue.main.async {
+            proxy.scrollTo(Self.bottomId, anchor: .bottom)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                proxy.scrollTo(Self.bottomId, anchor: .bottom)
+                if !model.isLoadingInitial { isPinnedToBottom = true }
+            }
+        }
+    }
+
     private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool = true) {
         guard pinnedFirstId == nil else { return }
-        if animated {
-            withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.bottomId, anchor: .bottom) }
-        } else {
-            proxy.scrollTo(Self.bottomId, anchor: .bottom)
+        DispatchQueue.main.async {
+            if animated {
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.bottomId, anchor: .bottom) }
+            } else {
+                proxy.scrollTo(Self.bottomId, anchor: .bottom)
+            }
         }
     }
 }
