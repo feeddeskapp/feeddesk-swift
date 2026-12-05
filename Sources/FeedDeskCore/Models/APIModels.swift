@@ -9,6 +9,7 @@ package struct IdentifyRequest: Codable, Sendable, Equatable {
     package var revenueCatAppUserId: String?
     package var locale: String
     package var timezone: String
+    package var country: String?
     package var platform: String
     package var appVersion: String?
     package var marketingOptIn: Bool?

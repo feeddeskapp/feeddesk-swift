@@ -118,6 +118,7 @@ package actor SessionManager {
             revenueCatAppUserId: profile.revenueCatAppUserId,
             locale: environment.language,
             timezone: environment.timezone,
+            country: environment.country,
             platform: environment.platform,
             appVersion: environment.appVersion,
             marketingOptIn: profile.marketingOptIn
