@@ -4,7 +4,6 @@ import SwiftUI
 
 struct SurveyView: View {
     @ObservedObject var model: SurveyModel
-    @ObservedObject var offers: OfferCoordinator
     let onClose: () -> Void
     let onReportBug: () -> Void
     let onOpenChat: () -> Void
@@ -42,15 +41,6 @@ struct SurveyView: View {
             ErrorStateView(error: error, retry: model.retryOpen)
         case .choosing, .submitting:
             reasonsForm
-        case .step(.offer(let offer)):
-            VStack(alignment: .leading, spacing: 16) {
-                OfferCardView(
-                    offer: offer,
-                    coordinator: offers,
-                    onDismiss: model.finish,
-                    onPurchased: onClose
-                )
-            }
         case .step(.bugReport):
             VStack(alignment: .leading, spacing: 16) {
                 header(title: t("survey.technical.title"), subtitle: nil)

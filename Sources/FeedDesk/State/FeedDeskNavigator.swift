@@ -27,7 +27,7 @@ final class FeedDeskNavigator: ObservableObject {
             feedbackItemRequest = id
         case .chat:
             selectedTab = .chat
-        case .survey, .offer:
+        case .survey:
             break
         }
     }

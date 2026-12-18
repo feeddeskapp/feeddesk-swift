@@ -107,9 +107,6 @@ final class FeedDeskPresenter: ObservableObject {
             }
             return
         }
-        if case .offer = destination {
-            return
-        }
         if isPresenting, let sheetContext {
             if let feedbackType {
                 sheetContext.feedback.choose(feedbackType)
@@ -203,40 +200,10 @@ final class FeedDeskPresenter: ObservableObject {
         }
         let root = SurveyView(
             model: model,
-            offers: hubs.offers,
             onClose: { [weak self] in self?.dismissSurvey() },
             onReportBug: { [weak self] in self?.dismissSurvey { self?.present(destination: .tab(.feedback), feedbackType: .bug) } },
             onOpenChat: { [weak self] in self?.dismissSurvey { self?.present(destination: .chat) } }
         )
-        presentRetentionSheet(root, from: presenter)
-    }
-
-    func presentOffer(_ offer: FeedDeskOffer?) {
-        guard let offer, FeedDesk.engine != nil else { return }
-        bindEngine()
-        guard let engine = FeedDeskCenter.shared.hubs()?.engine else { return }
-        if let config = engine.remoteConfig {
-            guard config.retentionEnabled else { return }
-            showOffer(offer)
-            return
-        }
-        Task {
-            await engine.warmUp()
-            guard engine.remoteConfig?.retentionEnabled == true else { return }
-            FeedDeskPresenter.shared.showOffer(offer)
-        }
-    }
-
-    private func showOffer(_ offer: FeedDeskOffer) {
-        guard
-            surveyHost == nil,
-            let hubs = FeedDeskCenter.shared.hubs(),
-            let window = WindowEnvironment.keyWindow(),
-            let presenter = WindowEnvironment.topViewController(in: window)
-        else { return }
-        let root = OfferSheetView(offer: offer, offers: hubs.offers) { [weak self] in
-            self?.dismissSurvey()
-        }
         presentRetentionSheet(root, from: presenter)
     }
 
@@ -273,12 +240,7 @@ final class FeedDeskPresenter: ObservableObject {
 
     func open(_ item: InboxItem) {
         FeedDeskCenter.shared.hubs()?.inbox.markSeen(ids: [item.id])
-        let destination = item.link?.destination ?? (item.kind == "offer" ? .offer(nil) : .home)
-        if case .offer = destination {
-            presentOffer(item.offer)
-            return
-        }
-        present(destination: destination)
+        present(destination: item.link?.destination ?? .home)
     }
 
     func dismiss() {

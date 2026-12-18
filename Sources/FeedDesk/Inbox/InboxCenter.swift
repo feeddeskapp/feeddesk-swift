@@ -30,7 +30,7 @@ final class InboxCenter: ObservableObject {
         }
         lastRefresh = Date()
         guard let fetched = try? await service.unseen() else { return }
-        items = fetched.filter { !seen.contains($0.id) }
+        items = fetched.filter { !seen.contains($0.id) && $0.kind != "offer" }
     }
 
     func clear() {

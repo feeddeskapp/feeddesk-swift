@@ -61,13 +61,8 @@ extension FeedDesk {
         if let messageId = payload.messageId {
             inbox?.markSeen(ids: [messageId])
         }
-        let pending = payload.deepLink.flatMap { inbox?.item(matching: $0)?.offer }
         if let link = payload.deepLink {
             inbox?.markSeen(matching: link)
-        }
-        if case .offer = payload.destination {
-            FeedDeskPresenter.shared.presentOffer(payload.offer ?? pending)
-            return true
         }
         FeedDeskPresenter.shared.present(destination: payload.destination)
         return true
@@ -77,10 +72,6 @@ extension FeedDesk {
     @discardableResult
     public static func handleDeepLink(_ url: URL) -> Bool {
         guard let link = FeedDeskDeepLink(url: url) else { return false }
-        if case .offer = link.destination {
-            openOffer(link: link)
-            return true
-        }
         if let inbox = FeedDeskCenter.shared.hubs()?.inbox {
             inbox.markSeen(matching: link)
             Task {
@@ -90,22 +81,6 @@ extension FeedDesk {
         }
         FeedDeskPresenter.shared.present(destination: link.destination)
         return true
-    }
-
-    @MainActor
-    private static func openOffer(link: FeedDeskDeepLink) {
-        guard let inbox = FeedDeskCenter.shared.hubs()?.inbox else { return }
-        if let offer = inbox.item(matching: link)?.offer {
-            inbox.markSeen(matching: link)
-            FeedDeskPresenter.shared.presentOffer(offer)
-            return
-        }
-        Task {
-            await inbox.refresh(force: true)
-            let offer = inbox.item(matching: link)?.offer
-            inbox.markSeen(matching: link)
-            FeedDeskPresenter.shared.presentOffer(offer)
-        }
     }
 
     @MainActor

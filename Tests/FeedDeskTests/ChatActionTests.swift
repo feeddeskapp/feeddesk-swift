@@ -28,11 +28,11 @@ final class ChatActionTests: XCTestCase {
     func testIgnoresActionsOutsideTeamTextMessages() throws {
         let payload = #"{"actions":[{"type":"open","target":"board"}]}"#
         let fromUser = try decode(#"{"id":"m1","sender":"end_user","kind":"text","payload":\#(payload)}"#)
-        let offer = try decode(#"{"id":"m2","sender":"team","kind":"offer","payload":\#(payload)}"#)
+        let nonText = try decode(#"{"id":"m2","sender":"team","kind":"image","payload":\#(payload)}"#)
         let malformed = try decode(#"{"id":"m3","sender":"team","kind":"text","payload":{"actions":"board"}}"#)
         let none = try decode(#"{"id":"m4","sender":"team","kind":"text","body":"Hi"}"#)
         XCTAssertEqual(fromUser.actions, [])
-        XCTAssertEqual(offer.actions, [])
+        XCTAssertEqual(nonText.actions, [])
         XCTAssertEqual(malformed.actions, [])
         XCTAssertEqual(none.actions, [])
     }

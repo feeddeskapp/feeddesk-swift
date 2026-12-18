@@ -5,29 +5,16 @@ public struct FeedDeskOptions: Sendable {
     public var language: String?
     public var theme: FeedDeskTheme?
     public var brandColorHex: String?
-    public var onOfferTapped: (@MainActor @Sendable (String) -> Void)?
 
     public init(
         language: String? = nil,
         theme: FeedDeskTheme? = nil,
-        brandColorHex: String? = nil,
-        onOfferTapped: (@MainActor @Sendable (String) -> Void)? = nil
+        brandColorHex: String? = nil
     ) {
         self.language = language
         self.theme = theme
         self.brandColorHex = brandColorHex
-        self.onOfferTapped = onOfferTapped
     }
-}
-
-@MainActor
-public protocol FeedDeskOfferHandling: AnyObject {
-    func handle(_ offer: FeedDeskOffer) async -> FeedDeskOfferOutcome
-    func price(for offer: FeedDeskOffer) async -> String?
-}
-
-extension FeedDeskOfferHandling {
-    public func price(for offer: FeedDeskOffer) async -> String? { nil }
 }
 
 public enum FeedDesk {
@@ -43,26 +30,6 @@ public enum FeedDesk {
     package static let recorder = ContextRecorder()
     package static let profile = Locked(UserProfile())
     private static let runtimeStorage = Locked<Runtime?>(nil)
-    private static let revenueCatProviderStorage = Locked<(@Sendable () -> String?)?>(nil)
-
-    @MainActor
-    public static weak var offerHandler: FeedDeskOfferHandling?
-
-    @MainActor
-    public static var onOfferResult: (@MainActor (FeedDeskOffer, FeedDeskOfferOutcome) -> Void)?
-
-    public static var revenueCatAppUserIdProvider: (@Sendable () -> String?)? {
-        get { revenueCatProviderStorage.value }
-        set { revenueCatProviderStorage.withLock { $0 = newValue } }
-    }
-
-    package static func resolvedProfile() -> UserProfile {
-        var resolved = profile.value
-        if resolved.revenueCatAppUserId == nil, let provider = revenueCatAppUserIdProvider {
-            resolved.revenueCatAppUserId = provider()
-        }
-        return resolved
-    }
 
     package static var runtime: Runtime? { runtimeStorage.value }
     package static var engine: FeedDeskEngine? { runtime?.engine }
@@ -74,7 +41,7 @@ public enum FeedDesk {
             key: key,
             apiURL: apiURL,
             recorder: recorder,
-            profile: { resolvedProfile() },
+            profile: { profile.value },
             environment: {
                 ClientEnvironment.current(sdk: sdk, language: language, effectiveLanguage: FeedDeskStrings.effectiveLanguage(for: language))
             },

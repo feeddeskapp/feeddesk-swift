@@ -1,3 +1,12 @@
+## Unreleased
+
+- Breaking: retention offers are removed for the first release. The cancellation survey (`features.retention`, `/sdk/v1/surveys/*`), `identify(..., revenueCatAppUserId:)` and marketing opt-in stay.
+- Removed the `FeedDeskRevenueCat` product and the RevenueCat (`purchases-ios-spm`) package dependency; the package has no third-party dependencies now.
+- Removed APIs: `FeedDeskOffer`, `FeedDeskOfferPurchaseMode`, `FeedDeskOfferOutcome`, `FeedDeskOfferHandling`, `FeedDeskOptions.onOfferTapped`, `FeedDesk.offerHandler`, `FeedDesk.onOfferResult`, `FeedDesk.revenueCatAppUserIdProvider`, `FeedDeskDestination.offer`, `FeedDeskNotificationPayload.offer`.
+- The survey no longer has an offer step; answers lead to a bug report/chat, the missing-feature form or the thank-you screen. Offer events are no longer sent.
+- Old `offer` chat messages show as normal team messages with their text; `offer` in-app inbox items are ignored and `feeddesk://offer/...` links open the widget home.
+- Removed strings: `offer.*`.
+
 ## 0.3.0
 
 - Chat opens at the latest message: older pages load only after the thread is pinned to the bottom, and reopening the chat scrolls to the bottom too.

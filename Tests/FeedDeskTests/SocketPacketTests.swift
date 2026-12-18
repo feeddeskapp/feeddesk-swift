@@ -75,7 +75,7 @@ final class SocketPacketTests: XCTestCase {
     }
 
     func testDecodesChatMessageEvent() throws {
-        let text = #"2/sdk,["message",{"conversationId":"c1","message":{"id":"m1","conversationId":"c1","sender":"team","kind":"text","body":"Merhaba","payload":null,"offerId":null,"createdAt":"2026-11-25T04:43:27.025Z","readAt":null,"senderName":"Demo","attachments":[]}}]"#
+        let text = #"2/sdk,["message",{"conversationId":"c1","message":{"id":"m1","conversationId":"c1","sender":"team","kind":"text","body":"Merhaba","payload":null,"createdAt":"2026-11-25T04:43:27.025Z","readAt":null,"senderName":"Demo","attachments":[]}}]"#
         let event = ChatRealtimeEvent.decode(try XCTUnwrap(SocketIOPacket.decode(text)))
         guard case .message(let conversationId, let message)? = event else {
             return XCTFail("Expected message event")

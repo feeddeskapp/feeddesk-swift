@@ -11,7 +11,6 @@ final class FeedDeskCenter {
         let engine: FeedDeskEngine
         let chat: ChatHub
         let inbox: InboxCenter
-        let offers: OfferCoordinator
     }
 
     private var current: Hubs?
@@ -35,7 +34,7 @@ final class FeedDeskCenter {
                 await inbox?.refresh(force: true)
             }
         }
-        let hubs = Hubs(engine: engine, chat: chat, inbox: inbox, offers: OfferCoordinator(tracker: engine.offers))
+        let hubs = Hubs(engine: engine, chat: chat, inbox: inbox)
         current = hubs
         FeedDeskUnreadCounter.shared.bind(chat: chat, inbox: inbox)
         FeedDeskPresenter.shared.inbox = inbox

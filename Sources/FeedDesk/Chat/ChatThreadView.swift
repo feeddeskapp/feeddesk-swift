@@ -183,15 +183,10 @@ struct ChatMessageRow: View {
     @Environment(\.feedDeskAppearance) private var appearance
     @Environment(\.locale) private var locale
 
-    @EnvironmentObject private var offers: OfferCoordinator
     @ObservedObject private var presenter = FeedDeskPresenter.shared
 
     var body: some View {
-        if message.kind == "offer", let offer = FeedDeskOffer(payload: message.payload) {
-            if offers.isVisible(offer) {
-                OfferCardView(offer: offer, coordinator: offers)
-            }
-        } else if message.isSystem {
+        if message.isSystem {
             Text(systemText)
                 .font(appearance.font(.footnote))
                 .foregroundColor(appearance.mutedText)

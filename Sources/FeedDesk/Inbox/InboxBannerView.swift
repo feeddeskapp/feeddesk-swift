@@ -87,7 +87,6 @@ struct InboxBannerView: View {
         case "feedback_reply": return "text.bubble"
         case "changelog": return "sparkles"
         case "survey": return "checklist"
-        case "offer": return "gift"
         default: return "bell"
         }
     }

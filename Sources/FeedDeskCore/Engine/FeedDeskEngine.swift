@@ -17,7 +17,6 @@ package final class FeedDeskEngine: Sendable {
     package let devices: DeviceServicing
     package let push: PushRegistrar
     package let retention: RetentionServicing
-    package let offers: OfferTracker
     package let myFeedback: MyFeedbackServicing
 
     package init(
@@ -57,7 +56,6 @@ package final class FeedDeskEngine: Sendable {
         self.push = PushRegistrar(devices: devices, store: identity, environment: environment)
         let retention = RetentionService(client: client)
         self.retention = retention
-        self.offers = OfferTracker(service: retention, store: identity)
         self.myFeedback = MyFeedbackService(client: client)
     }
 

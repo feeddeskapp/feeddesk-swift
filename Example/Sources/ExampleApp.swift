@@ -45,10 +45,7 @@ struct ExampleApp: App {
     init() {
         FeedDesk.configure(
             key: ExampleConfiguration.key,
-            apiURL: ExampleConfiguration.apiURL,
-            options: FeedDeskOptions(onOfferTapped: { offeringId in
-                FeedDesk.log("Offer tapped: \(offeringId). Present your paywall here or add FeedDeskRevenueCat.", level: .info)
-            })
+            apiURL: ExampleConfiguration.apiURL
         )
     }
 

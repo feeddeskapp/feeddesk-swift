@@ -52,7 +52,6 @@ package struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
     package var kind: String
     package var body: String?
     package var payload: FeedDeskValue?
-    package var offerId: String?
     package var createdAt: String
     package var readAt: String?
     package var senderName: String?
@@ -76,7 +75,6 @@ package struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
         self.kind = kind
         self.body = body
         self.payload = payload
-        self.offerId = nil
         self.createdAt = createdAt
         self.readAt = readAt
         self.senderName = senderName
@@ -84,7 +82,7 @@ package struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, conversationId, sender, kind, body, payload, offerId, createdAt, readAt, senderName, attachments
+        case id, conversationId, sender, kind, body, payload, createdAt, readAt, senderName, attachments
     }
 
     package init(from decoder: Decoder) throws {
@@ -95,7 +93,6 @@ package struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
         kind = try container.decodeIfPresent(String.self, forKey: .kind) ?? "text"
         body = try container.decodeIfPresent(String.self, forKey: .body)
         payload = try container.decodeIfPresent(FeedDeskValue.self, forKey: .payload)
-        offerId = try container.decodeIfPresent(String.self, forKey: .offerId)
         createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? Timestamp.string()
         readAt = try container.decodeIfPresent(String.self, forKey: .readAt)
         senderName = try container.decodeIfPresent(String.self, forKey: .senderName)

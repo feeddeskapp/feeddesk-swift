@@ -69,7 +69,6 @@ struct FeedDeskSheetView: View {
         }
         .navigationViewStyle(.stack)
         .tint(appearance.primary)
-        .environmentObject(context.hubs.offers)
         .fullScreenCover(isPresented: $feedback.isAnnotating) {
             if let image = feedback.originalScreenshot {
                 AnnotationEditorView(

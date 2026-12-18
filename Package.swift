@@ -12,11 +12,7 @@ let package = Package(
         .macOS(.v12)
     ],
     products: [
-        .library(name: "FeedDesk", targets: ["FeedDesk"]),
-        .library(name: "FeedDeskRevenueCat", targets: ["FeedDeskRevenueCat"])
-    ],
-    dependencies: [
-        .package(url: "https://github.com/RevenueCat/purchases-ios-spm.git", from: "5.0.0")
+        .library(name: "FeedDesk", targets: ["FeedDesk"])
     ],
     targets: [
         .target(
@@ -29,18 +25,9 @@ let package = Package(
             resources: [.copy("Resources/i18n")],
             swiftSettings: concurrencySettings
         ),
-        .target(
-            name: "FeedDeskRevenueCat",
-            dependencies: [
-                "FeedDesk",
-                .product(name: "RevenueCat", package: "purchases-ios-spm"),
-                .product(name: "RevenueCatUI", package: "purchases-ios-spm")
-            ],
-            swiftSettings: concurrencySettings
-        ),
         .testTarget(
             name: "FeedDeskTests",
-            dependencies: ["FeedDesk", "FeedDeskCore", "FeedDeskRevenueCat"],
+            dependencies: ["FeedDesk", "FeedDeskCore"],
             swiftSettings: concurrencySettings
         )
     ]

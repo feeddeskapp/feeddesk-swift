@@ -3,12 +3,12 @@
 FeedDesk lets you collect bug reports, feature requests and general reviews/ratings from inside your app. Users can draw, add arrows, text and blur on the screenshot; device info, recent logs and events are automatically attached to the report.
 
 - iOS 15+, Swift 5.9+ (compatible with Swift 6 strict concurrency)
-- The `FeedDesk` product has no third-party dependencies (only the optional `FeedDeskRevenueCat` add-on uses RevenueCat)
+- No third-party dependencies
 - Startup cost: `configure` only stores the settings and makes no network call
 
 ## Installation (Swift Package Manager)
 
-In Xcode → **File › Add Package Dependencies…** → enter the repository URL and add the `FeedDesk` product to your target. For the RevenueCat paywall, you can also add the optional `FeedDeskRevenueCat` product.
+In Xcode → **File › Add Package Dependencies…** → enter the repository URL and add the `FeedDesk` product to your target.
 
 With `Package.swift`:
 
@@ -105,43 +105,11 @@ If push is off, as a fallback `GET /sdk/v1/inbox` is called after startup (in th
 
 In the Feedback tab, the "My feedback" list shows the records the user has submitted, their statuses and team replies (`feeddesk://feedback/<id>` opens the detail directly). In chat, besides photos and screenshots, a PDF can also be attached (up to 10 MB).
 
-### Subscription recovery (cancellation survey and offer)
+### Subscription recovery (cancellation survey)
 
-If `features.retention` is enabled on the server, for identified users (`identify(userId:)`) a pending survey is checked in the background at startup and when the app returns to the foreground; `feeddesk://survey/<id>`, a `survey`-type push or an in-app message also opens the survey. The options are: too expensive, not using it enough, couldn't find what I was looking for, technical issue, other (there is no discount option). Depending on the answer, it shows an offer card, a bug report/chat, a "What was missing?" feature form, or a thank-you screen. Offers that arrive in chat appear with the same card; the shown/tapped/dismissed/purchased events are sent to the server.
+If `features.retention` is enabled on the server, for identified users (`identify(userId:)`) a pending survey is checked in the background at startup and when the app returns to the foreground; `feeddesk://survey/<id>`, a `survey`-type push or an in-app message also opens the survey. The options are: too expensive, not using it enough, couldn't find what I was looking for, technical issue, other (there is no discount option). Depending on the answer, it shows a bug report/chat, a "What was missing?" feature form, or a thank-you screen.
 
-When an offer is tapped, you can open the paywall yourself:
-
-```swift
-FeedDesk.configure(key: "pk_live_...", options: FeedDeskOptions(onOfferTapped: { offeringId in
-    // open your own paywall with offeringId
-}))
-```
-
-or you can use the RevenueCat add-on (the core `FeedDesk` product does not depend on RevenueCat):
-
-```swift
-import FeedDeskRevenueCat
-import RevenueCat
-
-Purchases.configure(withAPIKey: "appl_...")
-FeedDesk.configure(key: "pk_live_...")
-FeedDeskRevenueCat.install()
-```
-
-The add-on finds the offering with `Purchases.shared.offerings()`, shows `PaywallView(offering:)`, reports the purchase as `purchased`, and during `identify` fills the `revenueCatAppUserId` field with `Purchases.shared.appUserID`. In tests, or for a different paywall, you can provide your own adapters with `FeedDeskRevenueCat.install(fetcher:presenter:identity:)`, or `install(fetcher:presenter:purchaser:identity:)` with a `PackagePurchasing` adapter for direct purchases.
-
-Every `FeedDeskOffer` has `purchaseMode` (`.paywall` or `.direct`; older servers always give `.paywall`) and `packageId` (the RevenueCat package identifier, or `nil`). For a `.direct` offer the add-on skips the paywall: it takes the package with `packageId` from the offering (or the first package when it is missing), opens the App Store purchase sheet right away with `Purchases.shared.purchase(package:)`, and the card button shows the store's localized price. A custom `FeedDeskOfferHandling` can read these fields in `handle(_:)` and may implement `price(for:) async -> String?` to show a price on the button; the default returns `nil` and the button says "Buy". `onOfferTapped` still receives only the `offeringId`.
-
-`FeedDesk.onOfferResult` is called on the main actor once per offer tap (chat card, survey offer, or the offer sheet opened from a push or the inbox) with the offer and its outcome: `.purchased`, `.cancelled`, or `.unavailable` (also when no offer handler is installed). Because the add-on runs the purchase itself, your own paywall callbacks do not run for these purchases, so grant anything the purchase unlocks here:
-
-```swift
-FeedDesk.onOfferResult = { offer, outcome in
-    guard outcome == .purchased, offer.packageId == "song_credit" else { return }
-    CreditStore.shared.add(10)
-}
-```
-
-This callback is a fast path for the UI. The RevenueCat `CustomerInfo` listener (`Purchases.shared.customerInfoStream` or `PurchasesDelegate`) or a RevenueCat webhook to your backend is still the reliable source for entitlements and consumables, for example when the app is killed during the purchase.
+Pass the user's RevenueCat app user id with `identify(..., revenueCatAppUserId: Purchases.shared.appUserID)` so the server can match RevenueCat cancellation events to the user. The SDK itself does not depend on RevenueCat.
 
 ### Appearance
 
