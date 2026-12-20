@@ -44,11 +44,13 @@ When `.feedDesk()` is added to the root view, shake-to-open, screenshot capture 
 
 | API | Description |
 |---|---|
-| `FeedDesk.configure(key:apiURL:options:)` | Initializes the SDK. Makes no network call; `identify` runs in the background on first use. `options`: `language`, `theme` (`.light/.dark/.auto`), `brandColorHex`. |
+| `FeedDesk.configure(key:apiURL:options:)` | Initializes the SDK. Makes no network call; `identify` runs in the background on first use. `options`: `language`, `theme` (`.light/.dark/.auto`), `brandColorHex`, `autoLinkPurchases` (default `true`). |
 | `.feedDesk()` | Added to the root view. Shake detection, screenshot hook and background preloading of the configuration. |
 | `FeedDesk.show(_ type: FeedbackType? = nil)` | Opens the widget. If no type is given, the home screen (Report a bug / Request a feature / Leave a comment) is shown. A screenshot is taken right before opening. |
 | `FeedDesk.dismiss()` | Closes the open widget. |
-| `FeedDesk.identify(userId:email:name:traits:revenueCatAppUserId:)` | Identifies the user. `traits` allows up to 50 keys; e.g. `["plan": "pro", "seats": 3]`. |
+| `FeedDesk.identify(userId:email:name:traits:revenueCatAppUserId:adaptyProfileId:)` | Identifies the user. `traits` allows up to 50 keys; e.g. `["plan": "pro", "seats": 3]`. |
+| `FeedDesk.linkPurchase(store:id:)` | Links a store purchase or Adapty profile to the current user (`.appStore`, `.playStore`, `.adapty`). Runs in the background, never throws, and sends each id once per user. |
+| `FeedDesk.purchaseAccountToken` | The FeedDesk end user id as a `UUID` (`nil` before the first session), for StoreKit's `appAccountToken`. |
 | `FeedDesk.reset()` | Call on sign-out: user info and session are deleted, and a new anonymous identity is generated. |
 | `FeedDesk.setMarketingOptIn(_:)` / `FeedDesk.marketingOptIn` | Marketing consent (`PATCH /sdk/v1/preferences`). Ready-made switch: `FeedDeskMarketingOptInToggle()` (Apple 4.5.4). |
 | `FeedDesk.show(tab:)` | Opens the `.feedback`, `.board`, `.roadmap`, `.changelog` or `.chat` tab. Tabs appear according to the server's `features` setting (the roadmap appears together with the board). |
@@ -110,6 +112,24 @@ In the Feedback tab, the "My feedback" list shows the records the user has submi
 If `features.retention` is enabled on the server, for identified users (`identify(userId:)`) a pending survey is checked in the background at startup and when the app returns to the foreground; `feeddesk://survey/<id>`, a `survey`-type push or an in-app message also opens the survey. The options are: too expensive, not using it enough, couldn't find what I was looking for, technical issue, other (there is no discount option). Depending on the answer, it shows a bug report/chat, a "What was missing?" feature form, or a thank-you screen.
 
 Pass the user's RevenueCat app user id with `identify(..., revenueCatAppUserId: Purchases.shared.appUserID)` so the server can match RevenueCat cancellation events to the user. The SDK itself does not depend on RevenueCat.
+
+### Subscription recovery without RevenueCat
+
+**Adapty.** Pass the Adapty profile id with `identify(..., adaptyProfileId: profile.profileId)`, or use the same customer user id in Adapty as in `identify(userId:)`. You can also call `FeedDesk.linkPurchase(store: .adapty, id: profile.profileId)` at any time.
+
+**App Store (server notifications).** Store notifications do not say which user bought, so the SDK links purchases for you: after a session is established it reads StoreKit 2 `Transaction.currentEntitlements` and listens to `Transaction.updates`, and sends the `originalID` of each verified auto-renewable subscription to `POST /sdk/v1/subscriber-links`. It never finishes transactions, and each id is sent once per user (again after `identify` with another user or `reset()`). Turn it off with `FeedDeskOptions(autoLinkPurchases: false)`.
+
+For an exact match, pass the FeedDesk user id as the app account token when buying:
+
+```swift
+var options: Set<Product.PurchaseOption> = []
+if let token = FeedDesk.purchaseAccountToken {
+    options.insert(.appAccountToken(token))
+}
+let result = try await product.purchase(options: options)
+```
+
+Manual linking (e.g. when auto linking is off): `FeedDesk.linkPurchase(store: .appStore, id: String(transaction.originalID))`.
 
 ### Appearance
 

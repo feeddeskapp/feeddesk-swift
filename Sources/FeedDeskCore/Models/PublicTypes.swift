@@ -29,3 +29,9 @@ public enum FeedDeskTab: String, Codable, Sendable, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 }
+
+public enum FeedDeskPurchaseStore: String, Codable, Sendable, CaseIterable {
+    case appStore = "app_store"
+    case playStore = "play_store"
+    case adapty
+}

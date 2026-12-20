@@ -5,15 +5,18 @@ public struct FeedDeskOptions: Sendable {
     public var language: String?
     public var theme: FeedDeskTheme?
     public var brandColorHex: String?
+    public var autoLinkPurchases: Bool
 
     public init(
         language: String? = nil,
         theme: FeedDeskTheme? = nil,
-        brandColorHex: String? = nil
+        brandColorHex: String? = nil,
+        autoLinkPurchases: Bool = true
     ) {
         self.language = language
         self.theme = theme
         self.brandColorHex = brandColorHex
+        self.autoLinkPurchases = autoLinkPurchases
     }
 }
 
@@ -30,6 +33,7 @@ public enum FeedDesk {
     package static let recorder = ContextRecorder()
     package static let profile = Locked(UserProfile())
     private static let runtimeStorage = Locked<Runtime?>(nil)
+    private static let purchaseObserver = Locked<StoreKitPurchaseObserver?>(nil)
 
     package static var runtime: Runtime? { runtimeStorage.value }
     package static var engine: FeedDeskEngine? { runtime?.engine }
@@ -50,6 +54,7 @@ public enum FeedDesk {
             cacheStorage: UserDefaultsStorage()
         )
         runtimeStorage.withLock { $0 = Runtime(engine: engine, options: options) }
+        startPurchaseObserver(engine: engine, enabled: options.autoLinkPurchases)
         #if canImport(UIKit)
         Task { @MainActor in
             FeedDeskPresenter.shared.bindEngine()
@@ -62,7 +67,8 @@ public enum FeedDesk {
         email: String? = nil,
         name: String? = nil,
         traits: [String: FeedDeskValue] = [:],
-        revenueCatAppUserId: String? = nil
+        revenueCatAppUserId: String? = nil,
+        adaptyProfileId: String? = nil
     ) {
         profile.withLock { profile in
             profile.userId = userId
@@ -70,6 +76,7 @@ public enum FeedDesk {
             profile.name = name
             profile.setTraits(traits)
             profile.revenueCatAppUserId = revenueCatAppUserId
+            profile.adaptyProfileId = adaptyProfileId
         }
         engine?.refreshIdentity()
         notifyIdentityChange(reset: false)
@@ -109,6 +116,32 @@ public enum FeedDesk {
         guard let push = engine?.push else { return }
         Task.detached(priority: .utility) {
             try? await push.removeToken()
+        }
+    }
+
+    public static func linkPurchase(store: FeedDeskPurchaseStore, id: String) {
+        guard let purchases = engine?.purchases else { return }
+        Task.detached(priority: .utility) {
+            await purchases.link(store: store, id: id)
+        }
+    }
+
+    public static var purchaseAccountToken: UUID? {
+        engine?.purchaseAccountToken
+    }
+
+    private static func startPurchaseObserver(engine: FeedDeskEngine, enabled: Bool) {
+        let observer = enabled ? StoreKitPurchaseObserver(linker: engine.purchases) : nil
+        let previous = purchaseObserver.withLock { stored -> StoreKitPurchaseObserver? in
+            let old = stored
+            stored = observer
+            return old
+        }
+        previous?.stop()
+        guard let observer else { return }
+        engine.observeSession { _ in observer.refresh() }
+        if engine.store.currentEndUserId() != nil {
+            observer.refresh()
         }
     }
 

@@ -6,6 +6,7 @@ package struct UserProfile: Sendable, Equatable {
     package var name: String?
     package var traits: [String: FeedDeskValue] = [:]
     package var revenueCatAppUserId: String?
+    package var adaptyProfileId: String?
     package var marketingOptIn: Bool?
 
     package init() {}

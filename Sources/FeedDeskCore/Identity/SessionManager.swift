@@ -10,6 +10,7 @@ package actor SessionManager {
     private let profile: @Sendable () -> UserProfile
     private let environment: @Sendable () -> ClientEnvironment
     private let onConfig: @Sendable (RemoteConfig) -> Void
+    private let onSession: @Sendable (String) -> Void
     private let now: @Sendable () -> Date
 
     private var session: StoredSession?
@@ -23,6 +24,7 @@ package actor SessionManager {
         profile: @escaping @Sendable () -> UserProfile,
         environment: @escaping @Sendable () -> ClientEnvironment,
         onConfig: @escaping @Sendable (RemoteConfig) -> Void,
+        onSession: @escaping @Sendable (String) -> Void = { _ in },
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.api = api
@@ -30,6 +32,7 @@ package actor SessionManager {
         self.profile = profile
         self.environment = environment
         self.onConfig = onConfig
+        self.onSession = onSession
         self.now = now
     }
 
@@ -51,6 +54,11 @@ package actor SessionManager {
         let task = Task { try await api.identify(request) }
         pending = (fingerprint, task)
         return try await complete(task, fingerprint: fingerprint)
+    }
+
+    package func endUserId() async throws -> String? {
+        _ = try await token()
+        return session?.endUserId
     }
 
     package func authorized<Result: Sendable>(_ operation: @Sendable (String) async throws -> Result) async throws -> Result {
@@ -92,6 +100,7 @@ package actor SessionManager {
                 identity.saveSession(stored)
                 hasIdentifiedInProcess = true
                 onConfig(response.config)
+                onSession(response.endUserId)
             }
             return response.token
         } catch {
@@ -116,6 +125,7 @@ package actor SessionManager {
             name: profile.name,
             traits: profile.traits.isEmpty ? nil : profile.traits,
             revenueCatAppUserId: profile.revenueCatAppUserId,
+            adaptyProfileId: profile.adaptyProfileId,
             locale: environment.language,
             timezone: environment.timezone,
             country: environment.country,

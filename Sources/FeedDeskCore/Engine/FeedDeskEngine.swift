@@ -10,6 +10,7 @@ package final class FeedDeskEngine: Sendable {
     private let builder = FeedbackPayloadBuilder()
     private let realtimeTransport: WebSocketTransport
     private let realtimeStorage = Locked<ChatRealtimeService?>(nil)
+    private let sessionObservers: Locked<[@Sendable (String) -> Void]>
 
     package let board: BoardServicing
     package let chat: ChatServicing
@@ -18,6 +19,7 @@ package final class FeedDeskEngine: Sendable {
     package let push: PushRegistrar
     package let retention: RetentionServicing
     package let myFeedback: MyFeedbackServicing
+    package let purchases: PurchaseLinker
 
     package init(
         key: String,
@@ -38,12 +40,19 @@ package final class FeedDeskEngine: Sendable {
         self.configStore = configStore
         self.environment = environment
         self.api = api
+        let sessionObservers = Locked<[@Sendable (String) -> Void]>([])
+        self.sessionObservers = sessionObservers
         let sessions = SessionManager(
             api: api,
             identity: identity,
             profile: profile,
             environment: environment,
-            onConfig: { configStore.update($0) }
+            onConfig: { configStore.update($0) },
+            onSession: { endUserId in
+                for observer in sessionObservers.value {
+                    observer(endUserId)
+                }
+            }
         )
         self.sessions = sessions
         self.realtimeTransport = realtimeTransport
@@ -57,6 +66,15 @@ package final class FeedDeskEngine: Sendable {
         let retention = RetentionService(client: client)
         self.retention = retention
         self.myFeedback = MyFeedbackService(client: client)
+        self.purchases = PurchaseLinker(client: client, sessions: sessions, ledger: PurchaseLinkLedger(store: identity))
+    }
+
+    package func observeSession(_ observer: @escaping @Sendable (String) -> Void) {
+        sessionObservers.withLock { $0.append(observer) }
+    }
+
+    package var purchaseAccountToken: UUID? {
+        identity.currentEndUserId().flatMap(UUID.init(uuidString:))
     }
 
     package var realtime: ChatRealtimeService {
