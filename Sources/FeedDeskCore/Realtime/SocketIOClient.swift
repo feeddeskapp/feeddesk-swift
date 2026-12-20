@@ -8,7 +8,7 @@ package enum SocketIOClientEvent: Sendable, Equatable {
 }
 
 package enum SocketIOAuthorization: Sendable, Equatable {
-    case credentials([String: String])
+    case credentials([String: FeedDeskValue])
     case stop
 }
 
@@ -142,7 +142,7 @@ package actor SocketIOClient {
         }
     }
 
-    private func runSession(credentials: [String: String], generation current: Int) async throws {
+    private func runSession(credentials: [String: FeedDeskValue], generation current: Int) async throws {
         let channel = transport.open(url: engineURL, headers: [:])
         self.channel = channel
         touch()

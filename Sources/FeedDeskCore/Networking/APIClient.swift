@@ -11,6 +11,12 @@ package struct EmptyBody: Codable, Sendable, Equatable {
     package init() {}
 }
 
+package enum SDKFeatures {
+    package static let headerName = "X-FeedDesk-Features"
+    package static let supported = ["ai-sender"]
+    package static var headerValue: String { supported.joined(separator: ",") }
+}
+
 package struct OKResponse: Codable, Sendable, Equatable {
     package var ok: Bool?
 }
@@ -88,6 +94,7 @@ package final class APIClient: Sendable {
         request.httpMethod = method
         request.timeoutInterval = 30
         request.setValue(key, forHTTPHeaderField: "X-FeedDesk-Key")
+        request.setValue(SDKFeatures.headerValue, forHTTPHeaderField: SDKFeatures.headerName)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(acceptLanguage(), forHTTPHeaderField: "Accept-Language")
         if let token {

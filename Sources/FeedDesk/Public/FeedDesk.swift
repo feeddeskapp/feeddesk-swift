@@ -22,7 +22,7 @@ public struct FeedDeskOptions: Sendable {
 
 public enum FeedDesk {
     public static let sdkName = "feeddesk-swift"
-    public static let sdkVersion = "0.3.0"
+    public static let sdkVersion = "0.4.0"
     public static let defaultAPIURL = URL(string: "https://api.feeddesk.app")!
 
     package struct Runtime: Sendable {

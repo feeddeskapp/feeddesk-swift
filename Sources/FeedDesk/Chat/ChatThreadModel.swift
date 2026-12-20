@@ -21,6 +21,9 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     @Published private(set) var isLoadingOlder = false
     @Published private(set) var loadFailed = false
     @Published private(set) var attachmentFailed = false
+    @Published private(set) var isHandingOff = false
+    @Published private(set) var handoffFailed = false
+    @Published private(set) var handedOffConversationId: String?
     @Published var draft = "" {
         didSet {
             guard draft != oldValue, !draft.isEmpty else { return }
@@ -56,6 +59,28 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
 
     var canAddAttachment: Bool {
         attachments.count < Self.maxAttachments
+    }
+
+    func canTalkToHuman(aiEnabled: Bool) -> Bool {
+        guard aiEnabled, timeline.currentConversationNeedsHandoff else { return false }
+        return handedOffConversationId != timeline.currentConversationId
+    }
+
+    func talkToHuman() {
+        guard !isHandingOff else { return }
+        let conversationId = timeline.currentConversationId
+        isHandingOff = true
+        handoffFailed = false
+        let service = self.service
+        Task {
+            do {
+                _ = try await service.handoff()
+                handedOffConversationId = conversationId
+            } catch {
+                handoffFailed = true
+            }
+            isHandingOff = false
+        }
     }
 
     func appear() {
@@ -109,7 +134,7 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
 
     func receive(_ message: ChatMessage) {
         timeline.insert(message)
-        if message.sender == .team {
+        if message.isIncoming {
             markReadIfNeeded()
         }
     }
@@ -204,7 +229,7 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     }
 
     private func markReadIfNeeded(serverUnread: Int = 0) {
-        let hasUnreadTeamMessage = timeline.messages.contains { $0.sender == .team && $0.readAt == nil }
+        let hasUnreadTeamMessage = timeline.messages.contains { $0.isIncoming && $0.readAt == nil }
         guard hasUnreadTeamMessage || serverUnread > 0 || hub.unread > 0 else { return }
         hub.markRead()
         onRead()

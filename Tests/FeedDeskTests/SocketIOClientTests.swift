@@ -33,15 +33,15 @@ final class SocketIOClientTests: XCTestCase {
         XCTAssertTrue(sentConnect)
         let connect = try XCTUnwrap(channel.sent.first)
         XCTAssertTrue(connect.hasPrefix("40/sdk,{"))
-        let auth = try JSONDecoder().decode([String: String].self, from: Data(connect.dropFirst("40/sdk,".count).utf8))
-        XCTAssertEqual(auth, ["key": "pk_live_1", "token": "tok-1"])
+        let auth = try JSONDecoder().decode([String: FeedDeskValue].self, from: Data(connect.dropFirst("40/sdk,".count).utf8))
+        XCTAssertEqual(auth, ["key": "pk_live_1", "token": "tok-1", "features": ["ai-sender"]])
 
         channel.serverSend(#"40/sdk,{"sid":"n1"}"#)
         channel.serverSend("2")
         channel.serverSend(#"42/sdk,["typing",{"conversationId":"c1","name":null}]"#)
         let gotEvents = await waitUntil { events.value.count >= 2 && channel.sent.contains("3") }
         XCTAssertTrue(gotEvents)
-        XCTAssertEqual(events.value.prefix(2), [.connected, .typing(conversationId: "c1", name: nil)])
+        XCTAssertEqual(events.value.prefix(2), [.connected, .typing(conversationId: "c1", name: nil, from: nil)])
         let connected = await service.isConnected
         XCTAssertTrue(connected)
 

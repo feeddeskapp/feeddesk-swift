@@ -108,6 +108,16 @@ package struct ChatTimeline: Sendable, Equatable {
         return ids
     }
 
+    package var currentConversationNeedsHandoff: Bool {
+        guard let conversationId = currentConversationId else { return false }
+        let current = messages.filter { $0.conversationId == conversationId }
+        return current.contains(where: \.isAI) && !current.contains(where: \.isAIHandoff)
+    }
+
+    package var currentConversationId: String? {
+        messages.last(where: { !$0.conversationId.isEmpty })?.conversationId
+    }
+
     package var lastMessageId: String? {
         messages.last?.id
     }

@@ -3,6 +3,7 @@ import Foundation
 package enum ChatSender: String, Codable, Sendable, Equatable {
     case endUser = "end_user"
     case team
+    case ai
     case system
 
     package init(from decoder: Decoder) throws {
@@ -14,10 +15,54 @@ package enum ChatSender: String, Codable, Sendable, Equatable {
 package struct ChatStatus: Codable, Sendable, Equatable {
     package var enabled: Bool
     package var online: Bool
+    package var ai: ChatAIStatus?
 
-    package init(enabled: Bool, online: Bool) {
+    package init(enabled: Bool, online: Bool, ai: ChatAIStatus? = nil) {
         self.enabled = enabled
         self.online = online
+        self.ai = ai
+    }
+
+    package var isAIEnabled: Bool { ai?.enabled ?? false }
+}
+
+package struct ChatAIStatus: Codable, Sendable, Equatable {
+    package var enabled: Bool
+    package var personaName: String?
+
+    package init(enabled: Bool, personaName: String? = nil) {
+        self.enabled = enabled
+        self.personaName = personaName
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case enabled, personaName
+    }
+
+    package init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        personaName = try container.decodeIfPresent(String.self, forKey: .personaName)
+    }
+}
+
+package struct ChatHandoffResponse: Codable, Sendable, Equatable {
+    package var ok: Bool
+    package var handedOff: Bool
+
+    package init(ok: Bool, handedOff: Bool) {
+        self.ok = ok
+        self.handedOff = handedOff
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case ok, handedOff
+    }
+
+    package init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        ok = try container.decodeIfPresent(Bool.self, forKey: .ok) ?? false
+        handedOff = try container.decodeIfPresent(Bool.self, forKey: .handedOff) ?? false
     }
 }
 
@@ -103,6 +148,18 @@ package struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
 
     package var isSystem: Bool { sender == .system || kind == "system" }
 
+    package var isIncoming: Bool { !isSystem && (sender == .team || sender == .ai) }
+
+    package var isAI: Bool { !isSystem && sender == .ai }
+
+    package var aiPersona: String? {
+        guard case .object(let object)? = payload, case .string(let persona)? = object["persona"] else { return nil }
+        let trimmed = persona.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    package var isAIHandoff: Bool { systemEvent?.event == "ai_handoff" }
+
     package var systemEvent: SystemEvent? {
         guard isSystem, case .object(let object)? = payload, case .string(let event)? = object["event"] else { return nil }
         var type: String?
@@ -116,7 +173,7 @@ package struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
     }
 
     package var actions: [ChatAction] {
-        guard sender == .team, kind == "text", case .object(let object)? = payload, case .array(let items)? = object["actions"] else { return [] }
+        guard isIncoming, kind == "text", case .object(let object)? = payload, case .array(let items)? = object["actions"] else { return [] }
         var seen = Set<ChatAction>()
         return items.compactMap { item -> ChatAction? in
             guard case .object(let action) = item,

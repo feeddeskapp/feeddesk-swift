@@ -1,12 +1,17 @@
 import Foundation
 
+package enum ChatTypingSource: String, Sendable, Equatable {
+    case team
+    case ai
+}
+
 package enum ChatRealtimeEvent: Sendable, Equatable {
     case connected
     case disconnected
     case ready(endUserId: String, teamOnline: Bool?)
     case message(conversationId: String, message: ChatMessage)
     case conversation(id: String, status: String?, unread: Int?)
-    case typing(conversationId: String, name: String?)
+    case typing(conversationId: String, name: String?, from: ChatTypingSource?)
     case read(conversationId: String, readAt: String)
 
     package static func decode(_ packet: SocketIOPacket) -> ChatRealtimeEvent? {
@@ -24,7 +29,7 @@ package enum ChatRealtimeEvent: Sendable, Equatable {
             }
         case "typing":
             return (try? packet.eventData(TypingPayload.self)).map {
-                .typing(conversationId: $0.conversationId, name: $0.name)
+                .typing(conversationId: $0.conversationId, name: $0.name, from: $0.from.flatMap(ChatTypingSource.init(rawValue:)))
             }
         case "read":
             return (try? packet.eventData(ReadPayload.self)).map {
@@ -38,6 +43,6 @@ package enum ChatRealtimeEvent: Sendable, Equatable {
     private struct ReadyPayload: Decodable { let endUserId: String; let teamOnline: Bool? }
     private struct MessagePayload: Decodable { let conversationId: String; let message: ChatMessage }
     private struct ConversationPayload: Decodable { let id: String; let status: String?; let unread: Int? }
-    private struct TypingPayload: Decodable { let conversationId: String; let name: String? }
+    private struct TypingPayload: Decodable { let conversationId: String; let name: String?; let from: String? }
     private struct ReadPayload: Decodable { let conversationId: String; let readAt: String }
 }

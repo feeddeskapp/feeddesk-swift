@@ -9,13 +9,18 @@ protocol ChatThreadReceiving: AnyObject {
     func resync()
 }
 
+struct ChatTypingIndicator: Equatable {
+    let name: String
+    let isAI: Bool
+}
+
 @MainActor
 final class ChatHub: ObservableObject {
     static let typingDuration: UInt64 = 4_000_000_000
 
     @Published private(set) var unread = 0
     @Published private(set) var status: ChatStatus?
-    @Published private(set) var typingName: String?
+    @Published private(set) var typing: ChatTypingIndicator?
     @Published private(set) var isConnected = false
 
     var onTeamMessage: (() -> Void)?
@@ -126,7 +131,7 @@ final class ChatHub: ObservableObject {
             isConnected = false
         case .ready(_, let teamOnline):
             if let teamOnline {
-                status = ChatStatus(enabled: status?.enabled ?? true, online: teamOnline)
+                status = ChatStatus(enabled: status?.enabled ?? true, online: teamOnline, ai: status?.ai)
             }
         case .message(_, let message):
             receive(message)
@@ -134,8 +139,8 @@ final class ChatHub: ObservableObject {
             if unread != nil, !isThreadActive {
                 Task { await refresh() }
             }
-        case .typing(_, let name):
-            showTyping(name: name ?? "")
+        case .typing(_, let name, let from):
+            showTyping(name: name, isAI: from == .ai)
         case .read(_, let readAt):
             activeThread?.applyRead(upTo: readAt)
         }
@@ -146,13 +151,14 @@ final class ChatHub: ObservableObject {
         if message.sender != .endUser {
             clearTyping()
         }
-        guard message.sender == .team, !isThreadActive else { return }
+        guard message.isIncoming, !isThreadActive else { return }
         unread += 1
         onTeamMessage?()
     }
 
-    private func showTyping(name: String) {
-        typingName = name
+    private func showTyping(name: String?, isAI: Bool) {
+        let resolved = name ?? (isAI ? status?.ai?.personaName : nil) ?? ""
+        typing = ChatTypingIndicator(name: resolved, isAI: isAI)
         typingTask?.cancel()
         typingTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: Self.typingDuration)
@@ -164,7 +170,7 @@ final class ChatHub: ObservableObject {
     private func clearTyping() {
         typingTask?.cancel()
         typingTask = nil
-        typingName = nil
+        typing = nil
     }
 }
 #endif

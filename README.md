@@ -14,7 +14,7 @@ With `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/feeddeskapp/feeddesk-swift.git", from: "0.3.0")
+    .package(url: "https://github.com/feeddeskapp/feeddesk-swift.git", from: "0.4.0")
 ],
 targets: [
     .target(name: "MyApp", dependencies: [.product(name: "FeedDesk", package: "feeddesk-swift")])
@@ -105,7 +105,7 @@ If push is off, as a fallback `GET /sdk/v1/inbox` is called after startup (in th
 
 ### My feedback, PDF attachments
 
-In the Feedback tab, the "My feedback" list shows the records the user has submitted, their statuses and team replies (`feeddesk://feedback/<id>` opens the detail directly). In chat, besides photos and screenshots, a PDF can also be attached (up to 10 MB).
+In the Feedback tab, the "My feedback" list shows the records the user has submitted, their statuses and team replies (`feeddesk://feedback/<id>` opens the detail directly). In chat, besides photos and screenshots, a PDF can also be attached (up to 10 MB). When the AI assistant is on, its replies carry an "AI" badge next to the assistant name and a "Talk to a human" button hands the conversation to the team.
 
 ### Subscription recovery (cancellation survey)
 

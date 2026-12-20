@@ -110,4 +110,47 @@ final class ChatTimelineTests: XCTestCase {
         XCTAssertTrue(system.isSystem)
         XCTAssertNil(message("t", .team, 1).systemEvent)
     }
+
+    func testAISenderDecodingAndClassification() throws {
+        let json = #"{"id":"m1","conversationId":"c1","sender":"ai","kind":"text","body":"Selam","payload":{"persona":"  "},"senderName":"Asistan","createdAt":"2026-11-25T10:00:00.000Z"}"#
+        let decoded = try JSONDecoder().decode(ChatMessage.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.sender, .ai)
+        XCTAssertTrue(decoded.isAI)
+        XCTAssertTrue(decoded.isIncoming)
+        XCTAssertNil(decoded.aiPersona)
+        XCTAssertTrue(message("t", .team, 1).isIncoming)
+        XCTAssertFalse(message("t", .team, 1).isAI)
+        XCTAssertFalse(message("u", .endUser, 1).isIncoming)
+        let unknown = try JSONDecoder().decode(ChatMessage.self, from: Data(#"{"id":"m2","sender":"robot"}"#.utf8))
+        XCTAssertEqual(unknown.sender, .system)
+    }
+
+    func testAIMessagesCarryActions() {
+        var ai = message("a", .ai, 1)
+        ai.payload = ["persona": "Asistan", "actions": [["type": "open", "target": "bug"]]]
+        XCTAssertEqual(ai.actions, [.feedbackForm(.bug)])
+    }
+
+    func testHandoffNeededOnlyForCurrentConversationWithAIAndNoHandoff() {
+        var timeline = ChatTimeline()
+        timeline.merge([message("a", .endUser, 1), message("b", .team, 2)])
+        XCTAssertFalse(timeline.currentConversationNeedsHandoff)
+
+        timeline.merge([message("c", .ai, 3)])
+        XCTAssertTrue(timeline.currentConversationNeedsHandoff)
+        XCTAssertEqual(timeline.currentConversationId, "c1")
+
+        var handoff = message("d", .system, 4, body: "Ekibe aktardık")
+        handoff.kind = "system"
+        handoff.payload = ["event": "ai_handoff"]
+        XCTAssertTrue(handoff.isAIHandoff)
+        timeline.merge([handoff])
+        XCTAssertFalse(timeline.currentConversationNeedsHandoff)
+
+        timeline.merge([message("e", .endUser, 5, conversationId: "c2")])
+        XCTAssertFalse(timeline.currentConversationNeedsHandoff)
+        timeline.merge([message("f", .ai, 6, conversationId: "c2")])
+        XCTAssertTrue(timeline.currentConversationNeedsHandoff)
+        XCTAssertEqual(timeline.currentConversationId, "c2")
+    }
 }

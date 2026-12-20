@@ -1,4 +1,9 @@
-## Unreleased
+## 0.4.0
+
+- AI chat assistant: the SDK declares the `ai-sender` feature (`X-FeedDesk-Features` header and socket `auth.features`), so AI replies arrive as `sender: "ai"`. They show on the team side with the persona name (`payload.persona`) and an "AI" badge that cannot be hidden.
+- "Talk to a human" button (`POST /sdk/v1/chat/handoff`) when `chat/status` reports `ai.enabled` and the current conversation has an AI reply; it hides after the handoff or once the `ai_handoff` system message arrives.
+- AI typing indicator (`typing.from = "ai"`), an AI notice under the chat status line, and empty unknown system messages are no longer rendered.
+- New strings: `chat.ai.badge`, `chat.ai.assistant`, `chat.ai.talkToHuman`, `chat.ai.handedOff`, `chat.ai.notice`.
 
 - Breaking: retention offers are removed for the first release. The cancellation survey (`features.retention`, `/sdk/v1/surveys/*`), `identify(..., revenueCatAppUserId:)` and marketing opt-in stay.
 - Removed the `FeedDeskRevenueCat` product and the RevenueCat (`purchases-ios-spm`) package dependency; the package has no third-party dependencies now.

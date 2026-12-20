@@ -104,7 +104,11 @@ package final class ChatRealtimeService: ChatRealtime {
         }
         let token = try await sessions.token()
         state.withLock { $0.lastToken = token }
-        return .credentials(["key": key, "token": token])
+        return .credentials([
+            "key": .string(key),
+            "token": .string(token),
+            "features": .array(SDKFeatures.supported.map(FeedDeskValue.string))
+        ])
     }
 
     private static func dispatch(_ event: SocketIOClientEvent, state: Locked<State>) {

@@ -110,4 +110,39 @@ final class FeatureServiceTests: XCTestCase {
             "POST /sdk/v1/chat/read"
         ])
     }
+
+    func testChatStatusParsesAIAndHandoff() async throws {
+        let requests = Locked<[RecordedRequest]>([])
+        route { request in
+            requests.withLock { $0.append(request) }
+            switch request.path {
+            case "/sdk/v1/chat/status":
+                return .json(200, #"{"enabled":true,"online":true,"ai":{"enabled":true,"personaName":"Asistan"}}"#)
+            case "/sdk/v1/chat/handoff":
+                return .json(200, #"{"ok":true,"handedOff":true}"#)
+            default:
+                return .json(404, "{}")
+            }
+        }
+        let engine = EngineHarness().engine
+        let status = try await engine.chat.status()
+        XCTAssertEqual(status.ai, ChatAIStatus(enabled: true, personaName: "Asistan"))
+        XCTAssertTrue(status.isAIEnabled)
+        let handoff = try await engine.chat.handoff()
+        XCTAssertEqual(handoff, ChatHandoffResponse(ok: true, handedOff: true))
+        let handoffRequest = try XCTUnwrap(requests.value.first { $0.path == "/sdk/v1/chat/handoff" })
+        XCTAssertEqual(handoffRequest.method, "POST")
+        XCTAssertNotNil(handoffRequest.headers["Authorization"])
+        XCTAssertTrue(requests.value.allSatisfy { $0.headers["X-FeedDesk-Features"] == "ai-sender" })
+    }
+
+    func testChatStatusWithoutAIFromOlderServer() throws {
+        let status = try JSONDecoder().decode(ChatStatus.self, from: Data(#"{"enabled":true,"online":false}"#.utf8))
+        XCTAssertNil(status.ai)
+        XCTAssertFalse(status.isAIEnabled)
+        let nullAI = try JSONDecoder().decode(ChatStatus.self, from: Data(#"{"enabled":true,"online":false,"ai":null}"#.utf8))
+        XCTAssertFalse(nullAI.isAIEnabled)
+        let disabled = try JSONDecoder().decode(ChatStatus.self, from: Data(#"{"enabled":true,"online":false,"ai":{"enabled":false,"personaName":null}}"#.utf8))
+        XCTAssertEqual(disabled.ai, ChatAIStatus(enabled: false, personaName: nil))
+    }
 }

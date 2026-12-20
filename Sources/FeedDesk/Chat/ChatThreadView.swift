@@ -23,6 +23,9 @@ struct ChatThreadView: View {
                 .background(appearance.surface)
             FeedDeskDivider()
             messages
+            if model.canTalkToHuman(aiEnabled: hub.status?.isAIEnabled ?? false) {
+                TalkToHumanBar(model: model)
+            }
             ChatComposerView(model: model)
         }
         .background(appearance.background.ignoresSafeArea())
@@ -68,8 +71,8 @@ struct ChatThreadView: View {
                         )
                         .id(pending.id)
                     }
-                    if let name = hub.typingName {
-                        TypingIndicatorRow(name: name)
+                    if let typing = hub.typing {
+                        TypingIndicatorRow(typing: typing)
                     }
                     Color.clear
                         .frame(height: 1)
@@ -84,7 +87,7 @@ struct ChatThreadView: View {
             }
             .onChange(of: model.timeline.lastMessageId) { _ in scrollToBottom(proxy) }
             .onChange(of: model.timeline.pending.count) { _ in scrollToBottom(proxy) }
-            .onChange(of: hub.typingName) { _ in scrollToBottom(proxy) }
+            .onChange(of: hub.typing) { _ in scrollToBottom(proxy) }
             .onChange(of: model.isLoadingInitial) { loading in
                 if loading {
                     isPinnedToBottom = false
@@ -134,15 +137,23 @@ struct ChatStatusLine: View {
 
     var body: some View {
         let online = status?.online ?? false
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Circle()
-                .fill(online ? Color.green : Color.gray)
-                .frame(width: 9, height: 9)
-                .accessibilityHidden(true)
-            Text(t(online ? "chat.subtitle.online" : "chat.subtitle.offline"))
-                .font(appearance.font(.subheadline))
-                .foregroundColor(appearance.mutedText)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Circle()
+                    .fill(online ? Color.green : Color.gray)
+                    .frame(width: 9, height: 9)
+                    .accessibilityHidden(true)
+                Text(t(online ? "chat.subtitle.online" : "chat.subtitle.offline"))
+                    .font(appearance.font(.subheadline))
+                    .foregroundColor(appearance.mutedText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if status?.isAIEnabled == true {
+                Text(t("chat.ai.notice"))
+                    .font(appearance.font(.caption))
+                    .foregroundColor(appearance.mutedText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .opacity(status == nil ? 0 : 1)
         .accessibilityElement(children: .combine)
@@ -187,15 +198,9 @@ struct ChatMessageRow: View {
 
     var body: some View {
         if message.isSystem {
-            Text(systemText)
-                .font(appearance.font(.footnote))
-                .foregroundColor(appearance.mutedText)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(appearance.subtleFill))
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(systemText)
+            if !systemText.isEmpty {
+                systemRow
+            }
         } else if actions.isEmpty {
             bubbleRow
         } else {
@@ -206,6 +211,18 @@ struct ChatMessageRow: View {
                 }
             }
         }
+    }
+
+    private var systemRow: some View {
+        Text(systemText)
+                .font(appearance.font(.footnote))
+                .foregroundColor(appearance.mutedText)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(appearance.subtleFill))
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(systemText)
     }
 
     private var actions: [ChatAction] {
@@ -226,14 +243,23 @@ struct ChatMessageRow: View {
             return t("chat.closed")
         case "reopened":
             return t("chat.reopened")
+        case "ai_handoff":
+            return nonEmpty(message.body) ?? t("chat.ai.handedOff")
         default:
             break
         }
-        return message.body ?? ""
+        return nonEmpty(message.body) ?? ""
+    }
+
+    private func nonEmpty(_ text: String?) -> String? {
+        guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+        return trimmed
     }
 
     private var senderLabel: String {
-        isMine ? t("chat.you") : (message.senderName ?? t("chat.team"))
+        if isMine { return t("chat.you") }
+        if message.isAI { return message.aiPersona ?? nonEmpty(message.senderName) ?? t("chat.ai.assistant") }
+        return message.senderName ?? t("chat.team")
     }
 
     private var bubbleRow: some View {
@@ -241,9 +267,14 @@ struct ChatMessageRow: View {
             if isMine { Spacer(minLength: 48) }
             VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
                 if !isMine {
-                    Text(senderLabel)
-                        .font(appearance.font(.caption).weight(.semibold))
-                        .foregroundColor(appearance.mutedText)
+                    HStack(spacing: 6) {
+                        Text(senderLabel)
+                            .font(appearance.font(.caption).weight(.semibold))
+                            .foregroundColor(appearance.mutedText)
+                        if message.isAI {
+                            AIBadge()
+                        }
+                    }
                 }
                 if hasBubbleContent {
                 VStack(alignment: .leading, spacing: 6) {
@@ -284,7 +315,7 @@ struct ChatMessageRow: View {
     }
 
     private var accessibilityText: String {
-        var parts = [senderLabel]
+        var parts = message.isAI ? [senderLabel, t("chat.ai.badge")] : [senderLabel]
         if let body = message.body, !body.isEmpty { parts.append(body) }
         if !message.attachments.isEmpty { parts.append(t("chat.attach")) }
         if showsRead { parts.append(t("chat.read")) }
@@ -440,14 +471,14 @@ private struct PendingMessageRow: View {
 }
 
 private struct TypingIndicatorRow: View {
-    let name: String
+    let typing: ChatTypingIndicator
 
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
         HStack {
-            Text(name.isEmpty ? t("chat.typingTeam") : t("chat.typing", ["name": name]))
+            Text(label)
                 .font(appearance.font(.footnote).italic())
                 .foregroundColor(appearance.mutedText)
                 .padding(.horizontal, 12)
@@ -456,6 +487,74 @@ private struct TypingIndicatorRow: View {
             Spacer()
         }
         .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private var label: String {
+        if typing.isAI {
+            return t("chat.typing", ["name": typing.name.isEmpty ? t("chat.ai.assistant") : typing.name])
+        }
+        return typing.name.isEmpty ? t("chat.typingTeam") : t("chat.typing", ["name": typing.name])
+    }
+}
+
+private struct AIBadge: View {
+    @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
+
+    var body: some View {
+        Text(t("chat.ai.badge"))
+            .font(appearance.font(.caption2).weight(.bold))
+            .foregroundColor(appearance.primary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(appearance.primary.opacity(0.12)))
+            .fixedSize()
+    }
+}
+
+private struct TalkToHumanBar: View {
+    @ObservedObject var model: ChatThreadModel
+
+    @Environment(\.feedDeskLocalizer) private var t
+    @Environment(\.feedDeskAppearance) private var appearance
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Button(action: model.talkToHuman) {
+                    HStack(spacing: 8) {
+                        if model.isHandingOff {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "person.fill")
+                                .accessibilityHidden(true)
+                        }
+                        Text(t("chat.ai.talkToHuman"))
+                    }
+                    .font(appearance.font(.subheadline).weight(.semibold))
+                    .foregroundColor(appearance.primary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 44)
+                    .background(
+                        Capsule()
+                            .stroke(appearance.primary.opacity(0.35), lineWidth: 1)
+                            .background(Capsule().fill(appearance.surface))
+                    )
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isHandingOff)
+                .accessibilityLabel(t("chat.ai.talkToHuman"))
+            if model.handoffFailed {
+                Text(t("error.generic"))
+                    .font(appearance.font(.footnote))
+                    .foregroundColor(.red)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
     }
 }
 #endif

@@ -29,7 +29,27 @@ final class SocketPacketTests: XCTestCase {
         XCTAssertEqual(packet.namespace, "/sdk")
         XCTAssertNil(packet.ackId)
         XCTAssertEqual(packet.eventName, "typing")
-        XCTAssertEqual(ChatRealtimeEvent.decode(packet), .typing(conversationId: "c1", name: "Ayşe"))
+        XCTAssertEqual(ChatRealtimeEvent.decode(packet), .typing(conversationId: "c1", name: "Ayşe", from: nil))
+    }
+
+    func testDecodesTypingFromAI() throws {
+        let ai = try XCTUnwrap(SocketIOPacket.decode(#"2/sdk,["typing",{"conversationId":"c1","name":"Asistan","from":"ai"}]"#))
+        XCTAssertEqual(ChatRealtimeEvent.decode(ai), .typing(conversationId: "c1", name: "Asistan", from: .ai))
+        let team = try XCTUnwrap(SocketIOPacket.decode(#"2/sdk,["typing",{"conversationId":"c1","name":"Ayşe","from":"team"}]"#))
+        XCTAssertEqual(ChatRealtimeEvent.decode(team), .typing(conversationId: "c1", name: "Ayşe", from: .team))
+        let unknown = try XCTUnwrap(SocketIOPacket.decode(#"2/sdk,["typing",{"conversationId":"c1","name":null,"from":"bot"}]"#))
+        XCTAssertEqual(ChatRealtimeEvent.decode(unknown), .typing(conversationId: "c1", name: nil, from: nil))
+    }
+
+    func testDecodesAIChatMessageEvent() throws {
+        let text = #"2/sdk,["message",{"conversationId":"c1","message":{"id":"m1","conversationId":"c1","sender":"ai","kind":"text","body":"Merhaba","payload":{"persona":"Asistan"},"createdAt":"2026-11-25T04:43:27.025Z","readAt":null,"senderName":null,"attachments":[]}}]"#
+        guard case .message(_, let message)? = ChatRealtimeEvent.decode(try XCTUnwrap(SocketIOPacket.decode(text))) else {
+            return XCTFail("Expected message event")
+        }
+        XCTAssertEqual(message.sender, .ai)
+        XCTAssertTrue(message.isAI)
+        XCTAssertTrue(message.isIncoming)
+        XCTAssertEqual(message.aiPersona, "Asistan")
     }
 
     func testDecodesAckIdAndDefaultNamespace() throws {

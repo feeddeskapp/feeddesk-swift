@@ -5,6 +5,7 @@ package protocol ChatServicing: Sendable {
     func messages(before: String?, limit: Int) async throws -> MessagePage
     func send(body: String?, attachmentIds: [String], context: FeedbackContext?) async throws -> ChatMessage
     func markRead() async throws
+    func handoff() async throws -> ChatHandoffResponse
     func upload(_ upload: AttachmentUpload) async throws -> AttachmentResponse
 }
 
@@ -36,6 +37,10 @@ package struct ChatService: ChatServicing {
 
     package func markRead() async throws {
         let _: OKResponse = try await client.send(.post, "chat/read", body: EmptyBody())
+    }
+
+    package func handoff() async throws -> ChatHandoffResponse {
+        try await client.send(.post, "chat/handoff", body: EmptyBody())
     }
 
     package func upload(_ upload: AttachmentUpload) async throws -> AttachmentResponse {

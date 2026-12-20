@@ -23,6 +23,7 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(requests.map(\.path), ["/sdk/v1/identify", "/sdk/v1/attachments", "/sdk/v1/feedback"])
         XCTAssertTrue(requests.allSatisfy { $0.headers["X-FeedDesk-Key"] == "pk_test_123" })
         XCTAssertTrue(requests.allSatisfy { $0.headers["Accept-Language"] == "tr-TR" })
+        XCTAssertTrue(requests.allSatisfy { $0.headers["X-FeedDesk-Features"] == "ai-sender" })
         XCTAssertNil(requests[0].headers["Authorization"])
         XCTAssertEqual(requests[1].headers["Authorization"], "Bearer tok-1")
         XCTAssertEqual(requests[2].headers["Authorization"], "Bearer tok-1")
