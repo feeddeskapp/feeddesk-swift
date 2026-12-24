@@ -11,6 +11,11 @@ final class FeedbackFlowModel: ObservableObject {
         case generic
     }
 
+    enum Attachment {
+        case screenshot(UIImage)
+        case photo(UIImage)
+    }
+
     enum Step: Equatable {
         case home
         case form(FeedbackType)
@@ -29,38 +34,37 @@ final class FeedbackFlowModel: ObservableObject {
     }
     @Published var email = ""
     @Published var rating = 0
-    @Published var attachScreenshot = false
-    @Published private(set) var screenshot: UIImage?
+    @Published private(set) var attachment: Attachment?
+    @Published private(set) var attachmentError: String?
     @Published private(set) var annotations: [AnnotationShape] = []
     @Published var isAnnotating = false
     @Published private(set) var isSending = false
     @Published private(set) var showsMessageError = false
 
-    let originalScreenshot: UIImage?
+    private(set) var originalScreenshot: UIImage?
     let asksForEmail: Bool
     private(set) var pixelatedScreenshot: UIImage?
     private var currentType: FeedbackType
     private let engine: FeedDeskEngine
+    private let captureScreenshot: () -> UIImage?
     private let device: DeviceSnapshot
     private let screen: String?
 
     init(
         engine: FeedDeskEngine,
         initialType: FeedbackType?,
-        screenshot: UIImage?,
+        captureScreenshot: @escaping () -> UIImage?,
         device: DeviceSnapshot,
         screen: String?,
         asksForEmail: Bool
     ) {
         self.engine = engine
-        self.originalScreenshot = screenshot
-        self.screenshot = screenshot
+        self.captureScreenshot = captureScreenshot
         self.device = device
         self.screen = screen
         self.asksForEmail = asksForEmail
         self.currentType = initialType ?? .bug
         self.step = initialType.map(Step.form) ?? .home
-        self.attachScreenshot = initialType == .bug && screenshot != nil
     }
 
     var canGoBack: Bool {
@@ -70,7 +74,6 @@ final class FeedbackFlowModel: ObservableObject {
 
     func choose(_ type: FeedbackType) {
         currentType = type
-        attachScreenshot = type == .bug && screenshot != nil
         showsMessageError = false
         step = .form(type)
     }
@@ -83,12 +86,32 @@ final class FeedbackFlowModel: ObservableObject {
         step = .form(currentType)
     }
 
-    func removeScreenshot() {
-        attachScreenshot = false
+    func removeAttachment() {
+        attachment = nil
+        originalScreenshot = nil
+        pixelatedScreenshot = nil
+        annotations = []
     }
 
     func addScreenshot() {
-        attachScreenshot = screenshot != nil
+        removeAttachment()
+        guard let image = captureScreenshot() else {
+            attachmentError = "screenshot.failed"
+            return
+        }
+        attachmentError = nil
+        originalScreenshot = image
+        attachment = .screenshot(image)
+    }
+
+    func addPhotos(_ images: [UIImage]) {
+        guard let image = images.first else {
+            attachmentError = "chat.attachmentFailed"
+            return
+        }
+        removeAttachment()
+        attachmentError = nil
+        attachment = .photo(image)
     }
 
     func beginAnnotating() {
@@ -102,10 +125,11 @@ final class FeedbackFlowModel: ObservableObject {
     func applyAnnotations(_ shapes: [AnnotationShape]) {
         guard let originalScreenshot else { return }
         annotations = shapes
-        screenshot = shapes.isEmpty
-            ? originalScreenshot
-            : AnnotationRenderer.render(originalScreenshot, pixelated: pixelatedScreenshot, shapes: shapes)
-        attachScreenshot = true
+        attachment = .screenshot(
+            shapes.isEmpty
+                ? originalScreenshot
+                : AnnotationRenderer.render(originalScreenshot, pixelated: pixelatedScreenshot, shapes: shapes)
+        )
         isAnnotating = false
     }
 
@@ -134,21 +158,31 @@ final class FeedbackFlowModel: ObservableObject {
     }
 
     private func makeDraft(message: String) -> FeedbackDraft {
-        let upload = attachScreenshot
-            ? screenshot?.jpegData(compressionQuality: 0.8).map {
-                AttachmentUpload(data: $0, mimeType: "image/jpeg", fileName: "screenshot.jpg", kind: "screenshot")
-            }
-            : nil
-        return FeedbackDraft(
+        FeedbackDraft(
             type: currentType,
             message: message,
             title: currentType == .general ? nil : title,
             rating: currentType == .general && rating > 0 ? rating : nil,
             email: asksForEmail ? email : nil,
-            screenshot: upload,
+            attachment: makeUpload(),
             device: device,
             screen: screen
         )
+    }
+
+    private func makeUpload() -> AttachmentUpload? {
+        switch attachment {
+        case .screenshot(let image):
+            return image.jpegData(compressionQuality: 0.8).map {
+                AttachmentUpload(data: $0, mimeType: "image/jpeg", fileName: "screenshot.jpg", kind: "screenshot")
+            }
+        case .photo(let image):
+            return ImageCompressor.jpegData(from: image).map {
+                AttachmentUpload(data: $0, mimeType: "image/jpeg", fileName: "image.jpg", kind: "image")
+            }
+        case nil:
+            return nil
+        }
     }
 
     private static func failure(for error: FeedDeskError) -> Failure {

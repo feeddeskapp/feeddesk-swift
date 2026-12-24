@@ -1,3 +1,9 @@
+## 0.6.0
+
+- **Changed:** the SDK no longer takes a screenshot when the widget opens and no longer attaches one to bug reports. The screen behind the widget is captured only when the user taps "Add screenshot" in the form or chat.
+- Feedback forms have a "Choose photo" button that opens the system photo picker (no permission needed).
+- Live chat messages carry the same masked logs as feedback (`logs` in `POST /sdk/v1/chat/messages`), so your team sees errors in the conversation and in feedback created from it. A crash of the previous session is sent with the first report or chat message.
+
 ## 0.5.0
 
 - Crashes of the previous session are read from Apple's MetricKit and attached to the first report sent after the restart (`FeedDeskOptions.captureCrashes`, on by default; kept for 7 days, removed by `reset()`). No signal or exception handlers are installed.

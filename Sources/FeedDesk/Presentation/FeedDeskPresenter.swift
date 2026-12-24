@@ -123,7 +123,7 @@ final class FeedDeskPresenter: ObservableObject {
         else { return }
 
         let engine = hubs.engine
-        let screenshot = WindowEnvironment.screenshot(of: window)
+        let captureScreenshot = { [weak self] in self?.screenshotBehindSheet() }
         let device = WindowEnvironment.deviceSnapshot(window: window)
         let screen = FeedDesk.recorder.currentScreen
         let appearance = self.appearance
@@ -131,7 +131,7 @@ final class FeedDeskPresenter: ObservableObject {
         let feedback = FeedbackFlowModel(
             engine: engine,
             initialType: feedbackType,
-            screenshot: screenshot,
+            captureScreenshot: captureScreenshot,
             device: device,
             screen: screen,
             asksForEmail: FeedDesk.profile.value.email == nil
@@ -142,7 +142,7 @@ final class FeedDeskPresenter: ObservableObject {
             hubs: hubs,
             navigator: navigator,
             feedback: feedback,
-            screenshot: screenshot,
+            captureScreenshot: captureScreenshot,
             device: device,
             screen: screen
         )
@@ -246,6 +246,10 @@ final class FeedDeskPresenter: ObservableObject {
     func dismiss() {
         host?.dismiss(animated: true)
         sheetDidDisappear()
+    }
+
+    private func screenshotBehindSheet() -> UIImage? {
+        host?.presentingViewController.flatMap(WindowEnvironment.screenshot(behindSheetOf:))
     }
 
     private func resolveTabs(_ scope: FeedDeskTabScope) -> [FeedDeskTab] {

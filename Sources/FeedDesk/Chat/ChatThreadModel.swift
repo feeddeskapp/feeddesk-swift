@@ -31,10 +31,10 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
         }
     }
 
-    let screenshot: UIImage?
     private let hub: ChatHub
     private let service: ChatServicing
-    private let contextProvider: () -> FeedbackContext
+    private let captureScreenshot: () -> UIImage?
+    private let sendMessage: (String, [String]) async throws -> ChatMessage
     private let onRead: () -> Void
     private var hasLoaded = false
     private var pendingUploads: [String: (body: String, uploads: [AttachmentUpload])] = [:]
@@ -42,14 +42,14 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     init(
         hub: ChatHub,
         service: ChatServicing,
-        screenshot: UIImage?,
-        contextProvider: @escaping () -> FeedbackContext,
+        captureScreenshot: @escaping () -> UIImage?,
+        sendMessage: @escaping (String, [String]) async throws -> ChatMessage,
         onRead: @escaping () -> Void
     ) {
         self.hub = hub
         self.service = service
-        self.screenshot = screenshot
-        self.contextProvider = contextProvider
+        self.captureScreenshot = captureScreenshot
+        self.sendMessage = sendMessage
         self.onRead = onRead
     }
 
@@ -144,7 +144,12 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     }
 
     func addScreenshot() {
-        guard let screenshot, canAddAttachment else { return }
+        guard canAddAttachment else { return }
+        guard let screenshot = captureScreenshot() else {
+            attachmentFailed = true
+            return
+        }
+        attachmentFailed = false
         add(image: screenshot, kind: "screenshot", fileName: "screenshot.jpg")
     }
 
@@ -206,7 +211,6 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
     private func deliver(pendingId: String) {
         guard let payload = pendingUploads[pendingId] else { return }
         let service = self.service
-        let context = contextProvider()
         Task {
             do {
                 var attachmentIds: [String] = []
@@ -218,7 +222,7 @@ final class ChatThreadModel: ObservableObject, ChatThreadReceiving {
                         throw error
                     }
                 }
-                let message = try await service.send(body: payload.body, attachmentIds: attachmentIds, context: context)
+                let message = try await sendMessage(payload.body, attachmentIds)
                 pendingUploads[pendingId] = nil
                 timeline.confirmPending(id: pendingId, with: message)
                 hub.requestRealtime()

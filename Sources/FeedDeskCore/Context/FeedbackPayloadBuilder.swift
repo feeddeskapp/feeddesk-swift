@@ -15,9 +15,7 @@ package struct FeedbackPayloadBuilder: Sendable {
         logs: FeedbackLogs,
         maskingEnabled: Bool
     ) -> FeedbackRequest {
-        let maskText: (String) -> String = maskingEnabled ? { masker.mask($0) } : { $0 }
         let maskCards: (String) -> String = maskingEnabled ? { masker.maskCardsOnly($0) } : { $0 }
-        let maskObject: ([String: FeedDeskValue]) -> [String: FeedDeskValue] = maskingEnabled ? { masker.mask($0) } : { $0 }
 
         let title = draft.type == .general ? nil : draft.title.flatMap(Self.nonEmpty).map { maskCards(String($0.prefix(Self.maxTitleLength))) }
         let rating = draft.type == .general ? draft.rating.flatMap { (1...5).contains($0) ? $0 : nil } : nil
@@ -25,7 +23,23 @@ package struct FeedbackPayloadBuilder: Sendable {
 
         let context = buildContext(device: draft.device, screen: draft.screen, environment: environment, maskingEnabled: maskingEnabled)
 
-        let maskedLogs = FeedbackLogs(
+        return FeedbackRequest(
+            type: draft.type,
+            message: message,
+            title: title,
+            rating: rating,
+            email: draft.email.flatMap(Self.nonEmpty),
+            attachmentIds: attachmentIds,
+            context: context,
+            logs: maskLogs(logs, maskingEnabled: maskingEnabled)
+        )
+    }
+
+    package func maskLogs(_ logs: FeedbackLogs, maskingEnabled: Bool) -> FeedbackLogs {
+        let maskText: (String) -> String = maskingEnabled ? { masker.mask($0) } : { $0 }
+        let maskObject: ([String: FeedDeskValue]) -> [String: FeedDeskValue] = maskingEnabled ? { masker.mask($0) } : { $0 }
+
+        return FeedbackLogs(
             console: logs.console.suffix(ContextRecorder.capacity).map { entry in
                 var entry = entry
                 entry.message = maskText(entry.message)
@@ -43,17 +57,6 @@ package struct FeedbackPayloadBuilder: Sendable {
                 entry.data = entry.data.map(maskObject)
                 return entry
             }
-        )
-
-        return FeedbackRequest(
-            type: draft.type,
-            message: message,
-            title: title,
-            rating: rating,
-            email: draft.email.flatMap(Self.nonEmpty),
-            attachmentIds: attachmentIds,
-            context: context,
-            logs: maskedLogs
         )
     }
 

@@ -68,6 +68,29 @@ final class CrashReportTests: XCTestCase {
         XCTAssertEqual(bodies[2].first?.message, "line 10")
     }
 
+    func testChatMessageCarriesMaskedLogsAndSendsCrashOnce() async throws {
+        let failing = Locked(true)
+        MockURLProtocol.reset { request in
+            if request.path == "/sdk/v1/identify" { return Fixtures.identify(token: "tok-1") }
+            return failing.value ? Fixtures.planLimit : Fixtures.chatMessage
+        }
+        let engine = EngineHarness().engine
+        engine.crashes.save(report(at: Date()), appBinary: nil)
+        engine.recorder.log("card 4111 1111 1111 1111", level: .error)
+
+        _ = try? await engine.sendChatMessage(body: "1", attachmentIds: [], device: .current(), screen: "Home")
+        XCTAssertNotNil(engine.recorder.previousCrash)
+        failing.withLock { $0 = false }
+        _ = try await engine.sendChatMessage(body: "2", attachmentIds: [], device: .current(), screen: "Home")
+        XCTAssertNil(engine.recorder.previousCrash)
+
+        let last = try XCTUnwrap(MockURLProtocol.requests.value.last { $0.path == "/sdk/v1/chat/messages" })
+        let request = try JSONDecoder().decode(SendMessageRequest.self, from: last.body)
+        XCTAssertEqual(request.context?.screen, "Home")
+        XCTAssertEqual(request.logs?.console.first?.message, "[Previous session crash]\nboom")
+        XCTAssertFalse(request.logs?.console.last?.message.contains("4111") ?? true)
+    }
+
     func testJournalRestoresExpiresAndClears() {
         let store = IdentityStore(secure: InMemoryStorage(), cache: InMemoryStorage())
         let now = Date()

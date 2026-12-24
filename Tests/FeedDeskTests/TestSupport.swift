@@ -47,6 +47,7 @@ enum Fixtures {
 
     static let feedbackCreated = MockResponse.json(201, #"{"id":"fb-1","number":42}"#)
     static let attachmentCreated = MockResponse.json(201, #"{"id":"att-1","url":"https://cdn/x","width":10,"height":20}"#)
+    static let chatMessage = MockResponse.json(201, #"{"id":"m2","conversationId":"c1","sender":"end_user","kind":"text","body":"2","createdAt":"2026-12-24T10:00:00.000Z","attachments":[]}"#)
     static let sessionExpired = MockResponse.json(401, #"{"statusCode":401,"code":"SDK_SESSION_EXPIRED","message":"expired"}"#)
     static let planLimit = MockResponse.json(402, #"{"statusCode":402,"code":"PLAN_LIMIT_REACHED","message":"limit"}"#)
 }

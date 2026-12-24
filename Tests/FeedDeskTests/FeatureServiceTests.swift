@@ -98,7 +98,7 @@ final class FeatureServiceTests: XCTestCase {
         let page = try await engine.chat.messages(before: "m9", limit: 30)
         XCTAssertEqual(page.unread, 3)
         XCTAssertEqual(page.items.map(\.conversationId), ["c1"])
-        let sent = try await engine.chat.send(body: "Selam", attachmentIds: [], context: nil)
+        let sent = try await engine.chat.send(body: "Selam", attachmentIds: [], context: nil, logs: nil)
         XCTAssertEqual(sent.conversationId, "c2")
         try await engine.chat.markRead()
         XCTAssertEqual(paths.value, [

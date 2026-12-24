@@ -12,7 +12,7 @@ final class FeedDeskSheetContext {
     let board: BoardModel
     let roadmap: RemoteResource<RoadmapBoard>
     let changelog: RemoteResource<ChangelogPage>
-    let screenshot: UIImage?
+    private let captureScreenshot: () -> UIImage?
     let device: DeviceSnapshot
     let screen: String?
 
@@ -20,7 +20,7 @@ final class FeedDeskSheetContext {
         hubs: FeedDeskCenter.Hubs,
         navigator: FeedDeskNavigator,
         feedback: FeedbackFlowModel,
-        screenshot: UIImage?,
+        captureScreenshot: @escaping () -> UIImage?,
         device: DeviceSnapshot,
         screen: String?
     ) {
@@ -29,7 +29,7 @@ final class FeedDeskSheetContext {
         self.hubs = hubs
         self.navigator = navigator
         self.feedback = feedback
-        self.screenshot = screenshot
+        self.captureScreenshot = captureScreenshot
         self.device = device
         self.screen = screen
         let service = engine.board
@@ -61,8 +61,8 @@ final class FeedDeskSheetContext {
         return ChatThreadModel(
             hub: hubs.chat,
             service: engine.chat,
-            screenshot: screenshot,
-            contextProvider: { engine.chatContext(device: device, screen: screen) },
+            captureScreenshot: captureScreenshot,
+            sendMessage: { try await engine.sendChatMessage(body: $0, attachmentIds: $1, device: device, screen: screen) },
             onRead: { [weak inbox] in inbox?.markChatSeen() }
         )
     }()

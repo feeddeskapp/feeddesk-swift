@@ -16,7 +16,7 @@ final class APIClientTests: XCTestCase {
         harness.engine.recorder.log("opened with a@b.com", level: .info)
 
         let upload = AttachmentUpload(data: Data([0xFF, 0xD8]), mimeType: "image/jpeg", fileName: "screenshot.jpg", kind: "screenshot")
-        let response = try await harness.engine.submit(FeedbackDraft(type: .bug, message: "Crash", title: "Pay", screenshot: upload))
+        let response = try await harness.engine.submit(FeedbackDraft(type: .bug, message: "Crash", title: "Pay", attachment: upload))
 
         XCTAssertEqual(response.number, 42)
         let requests = MockURLProtocol.requests.value

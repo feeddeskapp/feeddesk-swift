@@ -35,7 +35,7 @@ struct FeedbackFormView: View {
                     emailField
                 }
 
-                ScreenshotSection(model: model, type: type)
+                AttachmentSection(model: model)
 
                 PrimaryButton(
                     title: model.isSending ? t("action.sending") : t("action.send"),
@@ -144,53 +144,75 @@ private struct RatingView: View {
     }
 }
 
-private struct ScreenshotSection: View {
+private struct AttachmentSection: View {
     @ObservedObject var model: FeedbackFlowModel
-    let type: FeedbackType
 
+    @State private var showsPhotoPicker = false
     @Environment(\.feedDeskLocalizer) private var t
     @Environment(\.feedDeskAppearance) private var appearance
 
     var body: some View {
-        if model.attachScreenshot, let image = model.screenshot {
-            HStack(alignment: .top, spacing: 14) {
-                Button(action: model.beginAnnotating) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxHeight: 150)
-                        .clipShape(RoundedRectangle(cornerRadius: appearance.radius(10), style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: appearance.radius(10), style: .continuous)
-                                .stroke(appearance.border, lineWidth: 0.5)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("annotate.title"))
-                VStack(alignment: .leading, spacing: 4) {
-                    Button(action: model.beginAnnotating) {
-                        Label(t("screenshot.edit"), systemImage: "pencil.tip.crop.circle")
+        VStack(alignment: .leading, spacing: 4) {
+            switch model.attachment {
+            case .screenshot(let image):
+                HStack(alignment: .top, spacing: 14) {
+                    Button(action: model.beginAnnotating) { thumbnail(image) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(t("annotate.title"))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button(action: model.beginAnnotating) {
+                            Label(t("screenshot.edit"), systemImage: "pencil.tip.crop.circle")
+                        }
+                        .frame(minHeight: 44)
+                        removeButton
                     }
-                    .frame(minHeight: 44)
-                    Button(role: .destructive, action: model.removeScreenshot) {
-                        Label(t("screenshot.remove"), systemImage: "trash")
-                    }
-                    .frame(minHeight: 44)
+                    Spacer(minLength: 0)
                 }
-                .font(appearance.font(.subheadline).weight(.semibold))
-                Spacer(minLength: 0)
+            case .photo(let image):
+                HStack(alignment: .top, spacing: 14) {
+                    thumbnail(image)
+                        .accessibilityLabel("image.jpg")
+                    removeButton
+                    Spacer(minLength: 0)
+                }
+            case nil:
+                addButton("screenshot.add", symbol: "camera.viewfinder", action: model.addScreenshot)
+                addButton("chat.attachPhoto", symbol: "photo.on.rectangle") { showsPhotoPicker = true }
             }
-        } else if model.screenshot != nil {
-            Button(action: model.addScreenshot) {
-                Label(t("screenshot.add"), systemImage: "camera.viewfinder")
-                    .font(appearance.font(.subheadline).weight(.semibold))
-                    .frame(minHeight: 44)
+            if let error = model.attachmentError {
+                Text(t(error))
+                    .font(appearance.font(.footnote))
+                    .foregroundColor(.red)
             }
-        } else if type == .bug {
-            Text(t("screenshot.failed"))
-                .font(appearance.font(.footnote))
-                .foregroundColor(appearance.mutedText)
         }
+        .font(appearance.font(.subheadline).weight(.semibold))
+        .photoPicker(isPresented: $showsPhotoPicker, limit: 1, onPick: model.addPhotos)
+    }
+
+    private var removeButton: some View {
+        Button(role: .destructive, action: model.removeAttachment) {
+            Label(t("screenshot.remove"), systemImage: "trash")
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func addButton(_ key: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(t(key), systemImage: symbol)
+                .frame(minHeight: 44)
+        }
+    }
+
+    private func thumbnail(_ image: UIImage) -> some View {
+        Image(uiImage: image)
+            .resizable()
+            .scaledToFit()
+            .frame(maxHeight: 150)
+            .clipShape(RoundedRectangle(cornerRadius: appearance.radius(10), style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: appearance.radius(10), style: .continuous)
+                    .stroke(appearance.border, lineWidth: 0.5)
+            )
     }
 }
 #endif

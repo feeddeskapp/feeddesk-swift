@@ -257,4 +257,5 @@ package struct SendMessageRequest: Codable, Sendable, Equatable {
     package var body: String?
     package var attachmentIds: [String]?
     package var context: FeedbackContext?
+    package var logs: FeedbackLogs?
 }

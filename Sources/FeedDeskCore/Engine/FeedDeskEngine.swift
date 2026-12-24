@@ -101,13 +101,14 @@ package final class FeedDeskEngine: Sendable {
         identity
     }
 
-    package func chatContext(device: DeviceSnapshot, screen: String?) -> FeedbackContext {
-        builder.buildContext(
-            device: device,
-            screen: screen,
-            environment: environment(),
-            maskingEnabled: configStore.current?.piiMaskingEnabled ?? true
-        )
+    package func sendChatMessage(body: String?, attachmentIds: [String], device: DeviceSnapshot, screen: String?) async throws -> ChatMessage {
+        let maskingEnabled = configStore.current?.piiMaskingEnabled ?? true
+        let crash = recorder.previousCrash
+        let context = builder.buildContext(device: device, screen: screen, environment: environment(), maskingEnabled: maskingEnabled)
+        let logs = builder.maskLogs(recorder.snapshot(), maskingEnabled: maskingEnabled)
+        let message = try await chat.send(body: body, attachmentIds: attachmentIds, context: context, logs: logs)
+        crashes.markSent(crash)
+        return message
     }
 
     package static func defaultSession() -> URLSession {
@@ -167,11 +168,11 @@ package final class FeedDeskEngine: Sendable {
     package func submit(_ draft: FeedbackDraft) async throws -> FeedbackResponse {
         let api = self.api
         var attachmentIds: [String] = []
-        if let screenshot = draft.screenshot {
-            let attachment = try await sessions.authorized { token in
-                try await api.uploadAttachment(screenshot, token: token)
+        if let attachment = draft.attachment {
+            let uploaded = try await sessions.authorized { token in
+                try await api.uploadAttachment(attachment, token: token)
             }
-            attachmentIds.append(attachment.id)
+            attachmentIds.append(uploaded.id)
         }
         let crash = recorder.previousCrash
         let request = builder.build(

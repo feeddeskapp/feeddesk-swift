@@ -4,7 +4,7 @@ package struct FeedbackDraft: Sendable, Equatable {
     package var title: String?
     package var rating: Int?
     package var email: String?
-    package var screenshot: AttachmentUpload?
+    package var attachment: AttachmentUpload?
     package var device: DeviceSnapshot
     package var screen: String?
 
@@ -14,7 +14,7 @@ package struct FeedbackDraft: Sendable, Equatable {
         title: String? = nil,
         rating: Int? = nil,
         email: String? = nil,
-        screenshot: AttachmentUpload? = nil,
+        attachment: AttachmentUpload? = nil,
         device: DeviceSnapshot = .current(),
         screen: String? = nil
     ) {
@@ -23,7 +23,7 @@ package struct FeedbackDraft: Sendable, Equatable {
         self.title = title
         self.rating = rating
         self.email = email
-        self.screenshot = screenshot
+        self.attachment = attachment
         self.device = device
         self.screen = screen
     }
