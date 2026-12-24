@@ -1,3 +1,9 @@
+## 0.5.0
+
+- Crashes of the previous session are read from Apple's MetricKit and attached to the first report sent after the restart (`FeedDeskOptions.captureCrashes`, on by default; kept for 7 days, removed by `reset()`). No signal or exception handlers are installed.
+- `FeedDesk.fatal(_:)` replaces `fatalError(_:)`: it saves the message, file, line and call stack before stopping the app, so they reach the next report (also in the Simulator).
+- `FeedDesk.recordError(_:)` records an error you caught, with the file, line and call stack.
+
 ## 0.4.0
 
 - AI chat assistant: the SDK declares the `ai-sender` feature (`X-FeedDesk-Features` header and socket `auth.features`), so AI replies arrive as `sender: "ai"`. They show on the team side with the persona name (`payload.persona`) and an "AI" badge that cannot be hidden.

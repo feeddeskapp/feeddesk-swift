@@ -6,23 +6,26 @@ public struct FeedDeskOptions: Sendable {
     public var theme: FeedDeskTheme?
     public var brandColorHex: String?
     public var autoLinkPurchases: Bool
+    public var captureCrashes: Bool
 
     public init(
         language: String? = nil,
         theme: FeedDeskTheme? = nil,
         brandColorHex: String? = nil,
-        autoLinkPurchases: Bool = true
+        autoLinkPurchases: Bool = true,
+        captureCrashes: Bool = true
     ) {
         self.language = language
         self.theme = theme
         self.brandColorHex = brandColorHex
         self.autoLinkPurchases = autoLinkPurchases
+        self.captureCrashes = captureCrashes
     }
 }
 
 public enum FeedDesk {
     public static let sdkName = "feeddesk-swift"
-    public static let sdkVersion = "0.4.0"
+    public static let sdkVersion = "0.5.0"
     public static let defaultAPIURL = URL(string: "https://api.feeddesk.app")!
 
     package struct Runtime: Sendable {
@@ -33,6 +36,9 @@ public enum FeedDesk {
     package static let recorder = ContextRecorder()
     package static let profile = Locked(UserProfile())
     private static let runtimeStorage = Locked<Runtime?>(nil)
+    #if canImport(MetricKit) && os(iOS)
+    private static let crashObserver = Locked<CrashDiagnosticsObserver?>(nil)
+    #endif
     private static let purchaseObserver = Locked<StoreKitPurchaseObserver?>(nil)
 
     package static var runtime: Runtime? { runtimeStorage.value }
@@ -55,6 +61,7 @@ public enum FeedDesk {
         )
         runtimeStorage.withLock { $0 = Runtime(engine: engine, options: options) }
         startPurchaseObserver(engine: engine, enabled: options.autoLinkPurchases)
+        startCrashObserver(journal: engine.crashes, enabled: options.captureCrashes)
         #if canImport(UIKit)
         Task { @MainActor in
             FeedDeskPresenter.shared.bindEngine()
@@ -145,6 +152,23 @@ public enum FeedDesk {
         }
     }
 
+    private static func startCrashObserver(journal: CrashJournal, enabled: Bool) {
+        #if canImport(MetricKit) && os(iOS)
+        let observer = enabled ? CrashDiagnosticsObserver(journal: journal) : nil
+        let previous = crashObserver.withLock { stored -> CrashDiagnosticsObserver? in
+            let old = stored
+            stored = observer
+            return old
+        }
+        previous?.stop()
+        guard let observer else { return }
+        Task.detached(priority: .utility) {
+            journal.restore()
+            observer.start()
+        }
+        #endif
+    }
+
     private static func notifyIdentityChange(reset: Bool) {
         #if canImport(UIKit)
         Task { @MainActor in
@@ -155,6 +179,24 @@ public enum FeedDesk {
 
     public static func log(_ message: String, level: FeedDeskLogLevel = .info) {
         recorder.log(message, level: level)
+    }
+
+    public static func recordError(_ error: Error, file: String = #fileID, line: Int = #line, function: String = #function) {
+        let callStack = Array(Thread.callStackSymbols.dropFirst())
+        recorder.log(ErrorDescription.text(for: error, file: file, line: line, function: function, callStack: callStack), level: .error)
+        recorder.breadcrumb(.log, ErrorDescription.summary(of: error), data: ["level": "error"])
+    }
+
+    public static func fatal(_ message: @autoclosure () -> String = String(), file: StaticString = #fileID, line: UInt = #line, function: String = #function) -> Never {
+        let text = message()
+        if let runtime, runtime.options.captureCrashes {
+            runtime.engine.crashes.record(FatalNote(
+                message: "Fatal error: \(text)",
+                location: "\(function) (\(file):\(line))",
+                callStack: Array(Thread.callStackSymbols.dropFirst())
+            ))
+        }
+        fatalError(text, file: file, line: line)
     }
 
     public static func track(_ event: String, data: [String: FeedDeskValue] = [:]) {

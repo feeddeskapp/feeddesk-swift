@@ -20,6 +20,7 @@ package final class FeedDeskEngine: Sendable {
     package let retention: RetentionServicing
     package let myFeedback: MyFeedbackServicing
     package let purchases: PurchaseLinker
+    package let crashes: CrashJournal
 
     package init(
         key: String,
@@ -36,6 +37,7 @@ package final class FeedDeskEngine: Sendable {
         let configStore = ConfigStore(identity: identity)
         let api = APIClient(baseURL: apiURL, key: key, session: session) { environment().language }
         self.recorder = recorder
+        self.crashes = CrashJournal(store: identity, recorder: recorder)
         self.identity = identity
         self.configStore = configStore
         self.environment = environment
@@ -146,6 +148,7 @@ package final class FeedDeskEngine: Sendable {
         let previousSession = identity.loadSession()?.token
         let pushToken = push.storedToken
         identity.rotateAnonymousId()
+        crashes.clear()
         let sessions = self.sessions
         let api = self.api
         let push = self.push
@@ -170,6 +173,7 @@ package final class FeedDeskEngine: Sendable {
             }
             attachmentIds.append(attachment.id)
         }
+        let crash = recorder.previousCrash
         let request = builder.build(
             draft: draft,
             attachmentIds: attachmentIds,
@@ -177,8 +181,10 @@ package final class FeedDeskEngine: Sendable {
             logs: recorder.snapshot(),
             maskingEnabled: configStore.current?.piiMaskingEnabled ?? true
         )
-        return try await sessions.authorized { token in
+        let response = try await sessions.authorized { token in
             try await api.submitFeedback(request, token: token)
         }
+        crashes.markSent(crash)
+        return response
     }
 }

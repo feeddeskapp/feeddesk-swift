@@ -4,6 +4,11 @@ import Security
 package protocol SecureStorage: Sendable {
     func data(forKey key: String) -> Data?
     func set(_ data: Data?, forKey key: String)
+    func flush()
+}
+
+extension SecureStorage {
+    package func flush() {}
 }
 
 package struct KeychainStorage: SecureStorage {
@@ -63,6 +68,10 @@ package struct UserDefaultsStorage: SecureStorage {
         } else {
             UserDefaults.standard.removeObject(forKey: prefix + key)
         }
+    }
+
+    package func flush() {
+        UserDefaults.standard.synchronize()
     }
 }
 

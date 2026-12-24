@@ -91,6 +91,16 @@ struct HomeScreen: View {
                     logCount += 1
                     FeedDesk.log("Example log #\(logCount)", level: logCount.isMultiple(of: 3) ? .warn : .info)
                 }
+                Button("Record handled error") {
+                    do {
+                        _ = try JSONDecoder().decode([String].self, from: Data("{}".utf8))
+                    } catch {
+                        FeedDesk.recordError(error)
+                    }
+                }
+                Button("Crash the app", role: .destructive) {
+                    FeedDesk.fatal("Example crash")
+                }
                 Button("Track event") {
                     FeedDesk.track("checkout_started", data: ["items": 2, "total": 49.9])
                 }

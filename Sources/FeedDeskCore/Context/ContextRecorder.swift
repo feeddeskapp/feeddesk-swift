@@ -9,6 +9,7 @@ package final class ContextRecorder: Sendable {
         var network = RingBuffer<NetworkEntry>(capacity: ContextRecorder.capacity)
         var breadcrumbs = RingBuffer<Breadcrumb>(capacity: ContextRecorder.capacity)
         var screen: String?
+        var previousCrash: ConsoleEntry?
     }
 
     private let state = Locked(State())
@@ -18,6 +19,14 @@ package final class ContextRecorder: Sendable {
 
     package var currentScreen: String? {
         state.value.screen
+    }
+
+    package var previousCrash: ConsoleEntry? {
+        state.value.previousCrash
+    }
+
+    package func setPreviousCrash(_ entry: ConsoleEntry?) {
+        state.withLock { $0.previousCrash = entry }
     }
 
     package func log(_ message: String, level: FeedDeskLogLevel, at date: Date = Date()) {
@@ -66,8 +75,9 @@ package final class ContextRecorder: Sendable {
 
     package func snapshot() -> FeedbackLogs {
         state.withLock { state in
-            FeedbackLogs(
-                console: state.console.elements,
+            let crash = state.previousCrash.map { [$0] } ?? []
+            return FeedbackLogs(
+                console: crash + state.console.elements.suffix(Self.capacity - crash.count),
                 network: state.network.elements,
                 breadcrumbs: state.breadcrumbs.elements
             )
@@ -79,6 +89,7 @@ package final class ContextRecorder: Sendable {
             state.console.removeAll()
             state.network.removeAll()
             state.breadcrumbs.removeAll()
+            state.previousCrash = nil
         }
     }
 }

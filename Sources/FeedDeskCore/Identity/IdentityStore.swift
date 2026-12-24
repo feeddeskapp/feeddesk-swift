@@ -70,6 +70,10 @@ package final class IdentityStore: Sendable {
         cache.set(value.flatMap { try? JSONEncoder().encode($0) }, forKey: key)
     }
 
+    package func flushCache() {
+        cache.flush()
+    }
+
     package func currentEndUserId() -> String? {
         loadSession()?.endUserId
     }

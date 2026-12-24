@@ -14,7 +14,7 @@ With `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/feeddeskapp/feeddesk-swift.git", from: "0.4.0")
+    .package(url: "https://github.com/feeddeskapp/feeddesk-swift.git", from: "0.5.0")
 ],
 targets: [
     .target(name: "MyApp", dependencies: [.product(name: "FeedDesk", package: "feeddesk-swift")])
@@ -44,7 +44,7 @@ When `.feedDesk()` is added to the root view, shake-to-open, screenshot capture 
 
 | API | Description |
 |---|---|
-| `FeedDesk.configure(key:apiURL:options:)` | Initializes the SDK. Makes no network call; `identify` runs in the background on first use. `options`: `language`, `theme` (`.light/.dark/.auto`), `brandColorHex`, `autoLinkPurchases` (default `true`). |
+| `FeedDesk.configure(key:apiURL:options:)` | Initializes the SDK. Makes no network call; `identify` runs in the background on first use. `options`: `language`, `theme` (`.light/.dark/.auto`), `brandColorHex`, `autoLinkPurchases` (default `true`), `captureCrashes` (default `true`). |
 | `.feedDesk()` | Added to the root view. Shake detection, screenshot hook and background preloading of the configuration. |
 | `FeedDesk.show(_ type: FeedbackType? = nil)` | Opens the widget. If no type is given, the home screen (Report a bug / Request a feature / Leave a comment) is shown. A screenshot is taken right before opening. |
 | `FeedDesk.dismiss()` | Closes the open widget. |
@@ -62,6 +62,8 @@ When `.feedDesk()` is added to the root view, shake-to-open, screenshot capture 
 | `FeedDesk.requestPushAuthorization()` | Optional helper; the SDK never asks for permission on its own. |
 | `FeedDesk.unreadCounter` / `FeedDesk.unreadCount` | Count of unread chat messages + unseen in-app messages (`ObservableObject`, `publisher`). |
 | `FeedDesk.log(_:level:)` | Adds to the last 50 log entries (`.log/.info/.warn/.error/.debug`). |
+| `FeedDesk.recordError(_:)` | Adds an error you caught to the log entries with its file, line and call stack. |
+| `FeedDesk.fatal(_:)` | Use instead of `fatalError(_:)`: saves the message for the next report, then stops the app. |
 | `FeedDesk.track(_:data:)` | Adds to the last 50 events (breadcrumbs). |
 | `FeedDesk.setScreen(_:)` / `.feedDeskScreen("Name")` | Records the current screen name and navigation trail. |
 | `FeedDesk.shakeToOpen` | Turns shake-to-open on or off. The default comes from the server's `widget.shakeToOpen` setting. |
@@ -134,6 +136,45 @@ Manual linking (e.g. when auto linking is off): `FeedDesk.linkPurchase(store: .a
 ### Appearance
 
 Colors, corner radius and font come from the panel (Project settings → Widget appearance) or the MCP tool `update_widget_appearance`; the widget picks them up with the next configuration refresh, no app update needed. Light and dark palettes follow the system when the theme is `auto`. `brandColorHex` and `theme` set in code always win over the panel. The font is used only if it is registered in your app (bundle it and list it under `UIAppFonts`); otherwise the system font is used. Text keeps Dynamic Type scaling.
+
+### Crashes and errors
+
+**Crashes.** After a crash, iOS hands a report to the app on the next launch through MetricKit. The SDK keeps the latest one and attaches it to the first report the user sends, marked `[Previous session crash]`: exception and signal, reason (iOS 17+), app and iOS version, and the first 20 frames of the crashed thread. Nothing is sent on its own. It is dropped after 7 days or on `FeedDesk.reset()`. Turn it off with `FeedDeskOptions(captureCrashes: false)`.
+
+The SDK installs no signal or exception handlers, so it works next to Crashlytics or Sentry. MetricKit reports crashes on real devices only, not in the Simulator. The text of a Swift `fatalError("...")` is not part of the report; use `FeedDesk.fatal` to keep it.
+
+Frames are listed as `index binary address load-address`. The `uuid` line is the dSYM UUID in groups of eight (compare with `dwarfdump --uuid`). Symbolicate them with the dSYM of that build:
+
+```bash
+atos -arch arm64 -o MyApp.app.dSYM/Contents/Resources/DWARF/MyApp -l <load-address> <address>
+```
+
+**Fatal errors with a message.** Call `FeedDesk.fatal` where you would call `fatalError`:
+
+```swift
+guard let store = Store(url: url) else {
+    FeedDesk.fatal("Store could not be opened")
+}
+```
+
+It saves the message, file, line and call stack on the device and then stops the app like `fatalError`. On the next launch they are added to the MetricKit report of the same crash; in the Simulator they arrive on their own. Before `configure`, or with `captureCrashes: false`, it only stops the app.
+
+**Caught errors.**
+
+```swift
+do {
+    try await checkout()
+} catch {
+    FeedDesk.recordError(error)
+    FeedDesk.show(.bug)
+}
+```
+
+Swift errors carry no stack trace, so the call stack shows where `recordError` was called; call it in the `catch` block closest to the failure.
+
+With the FeedDesk MCP server connected, an AI agent gets the matching `mdfind`, `dwarfdump` and `atos` commands from `get_feedback` and can symbolicate the crash on your Mac.
+
+If crash data is attached to reports, declare "Crash Data" in your App Store privacy details.
 
 ### Network logging (optional)
 
